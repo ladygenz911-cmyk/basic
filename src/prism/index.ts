@@ -10,3 +10,6 @@ export * from './exporter';
 export * from './examples';
 export * from './llmSpec';
 export * from './shareLink';
+export * from './shots';
+export * from './media';
+

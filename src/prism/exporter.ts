@@ -1,4 +1,5 @@
 import { renderPrism } from './renderer';
+import { sharedMediaRegistry, type PrismMediaRegistry } from './media';
 import type { PrismProgram } from './types';
 
 function slugify(name: string): string {
@@ -20,12 +21,13 @@ export async function exportImageBlob(
   program: PrismProgram,
   format: 'png' | 'jpeg',
   time = 0,
-  scale = 1
+  scale = 1,
+  mediaRegistry: PrismMediaRegistry = sharedMediaRegistry
 ): Promise<Blob> {
   const canvas = document.createElement('canvas');
   const w = Math.round(program.width * scale);
   const h = Math.round(program.height * scale);
-  renderPrism(canvas, program, { time, width: w, height: h });
+  renderPrism(canvas, program, { time, width: w, height: h, mediaRegistry });
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
@@ -43,9 +45,10 @@ export async function downloadImage(
   program: PrismProgram,
   format: 'png' | 'jpeg',
   time = 0,
-  scale = 1
+  scale = 1,
+  mediaRegistry: PrismMediaRegistry = sharedMediaRegistry
 ): Promise<void> {
-  const blob = await exportImageBlob(program, format, time, scale);
+  const blob = await exportImageBlob(program, format, time, scale, mediaRegistry);
   const ext = format === 'jpeg' ? 'jpg' : 'png';
   triggerDownload(blob, `${slugify(program.title)}.${ext}`);
 }
@@ -63,12 +66,13 @@ export function downloadTextFile(filename: string, content: string): void {
 export async function downloadStandaloneHtml(
   program: PrismProgram,
   time = 0,
-  scale = 1
+  scale = 1,
+  mediaRegistry: PrismMediaRegistry = sharedMediaRegistry
 ): Promise<void> {
   const canvas = document.createElement('canvas');
   const w = Math.round(program.width * scale);
   const h = Math.round(program.height * scale);
-  renderPrism(canvas, program, { time, width: w, height: h });
+  renderPrism(canvas, program, { time, width: w, height: h, mediaRegistry });
   const dataUrl = canvas.toDataURL('image/png');
   const safeTitle = program.title.replace(/[&<>"']/g, (ch) =>
     ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'
@@ -100,7 +104,8 @@ export async function downloadStandaloneHtml(
 
 export async function exportStoryboardSheet(
   program: PrismProgram,
-  frames = 6
+  frames = 6,
+  mediaRegistry: PrismMediaRegistry = sharedMediaRegistry
 ): Promise<void> {
   const cols = 3;
   const rows = Math.ceil(frames / cols);
@@ -129,7 +134,7 @@ export async function exportStoryboardSheet(
   const frameCanvas = document.createElement('canvas');
   for (let i = 0; i < frames; i++) {
     const t = frames === 1 ? 0 : (i / (frames - 1)) * Math.max(0.01, program.duration - 0.05);
-    renderPrism(frameCanvas, program, { time: t, width: thumbW, height: thumbH });
+    renderPrism(frameCanvas, program, { time: t, width: thumbW, height: thumbH, mediaRegistry });
     const col = i % cols;
     const row = Math.floor(i / cols);
     const x = pad + col * (thumbW + pad);
@@ -161,7 +166,8 @@ export function canRecordVideo(): boolean {
 
 export async function exportWebMVideo(
   program: PrismProgram,
-  onProgress?: (pct: number) => void
+  onProgress?: (pct: number) => void,
+  mediaRegistry: PrismMediaRegistry = sharedMediaRegistry
 ): Promise<void> {
   if (!canRecordVideo()) {
     throw new Error('WebM recording is not supported in this browser. Try Chrome, Edge, or Firefox, or export a Storyboard Sheet.');
@@ -195,13 +201,13 @@ export async function exportWebMVideo(
   });
 
   // Render first frame before starting recorder
-  renderPrism(canvas, program, { time: 0, width: program.width, height: program.height });
+  renderPrism(canvas, program, { time: 0, width: program.width, height: program.height, mediaRegistry });
   recorder.start();
 
   const frameDelayMs = Math.max(16, Math.round(1000 / fps));
   for (let i = 0; i < totalFrames; i++) {
     const t = Math.min(duration, (i / fps));
-    renderPrism(canvas, program, { time: t, width: program.width, height: program.height });
+    renderPrism(canvas, program, { time: t, width: program.width, height: program.height, mediaRegistry });
     onProgress?.(Math.round(((i + 1) / totalFrames) * 100));
     await new Promise((r) => setTimeout(r, frameDelayMs));
   }

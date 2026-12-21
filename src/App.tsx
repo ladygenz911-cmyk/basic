@@ -4,6 +4,7 @@ import {
   parsePrism,
   PRISM_EXAMPLES,
   readPrismCodeFromUrl,
+  sharedMediaRegistry,
   type PrismExample,
 } from './prism';
 import { PrismEditor } from './components/PrismEditor';
@@ -18,20 +19,23 @@ type AppView = 'studio' | 'examples' | 'language' | 'github';
 
 const STORAGE_KEY = 'prism_saved_scripts_v1';
 
-const NEW_SCRIPT_TEMPLATE = `video "Untitled Scene" 1280x720 6s 30fps loop
+const NEW_SCRIPT_TEMPLATE = `image "New Portrait" 1280x720
 
-background linear(top -> bottom, #0f172a, #1e293b)
-stars count: 80 height: 60% twinkle: 1.2 seed: 7
-
-sun at (50%, 56%) r: 58 color: #ffd166 glow: 0.85
-mountains layers: 2 base: 78% height: 150 color: #111827 fog: #f59e0b seed: 4
-
-text "NEW PRISM" at (50%, 36%) size: 64 weight: 700 tracking: 8 color: #f8fafc {
-  fade: in 0.3s..1.2s
-  moveY: 20 -> 0 over 0.3s..1.2s ease outCubic
+portrait "Hero Shot" {
+  subject: "describe your real photo subject here"
+  setting: "outdoor natural light environment"
+  lighting: "golden hour soft rim light"
+  camera: "85mm portrait lens, f/1.8 shallow depth of field"
+  fit: cover
+  focus: (50%, 36%)
 }
 
-effect vignette strength: 0.38`;
+rect at (50%, 88%) w: 1280 h: 180 fill: linear(top -> bottom, transparent, #0b0907 @ 0.68)
+caption "UNTITLED SHOT" at (50%, 84%) size: 42 color: #fff8ed accent: #f59e0b stroke: #120d08 tracking: 5
+
+effect grade preset: "golden" strength: 0.48
+effect halation strength: 0.2
+effect vignette strength: 0.25`;
 
 function loadSavedScripts(): SavedScript[] {
   try {
@@ -223,10 +227,38 @@ export default function App() {
   }, []);
 
   const handleQuickSavePng = useCallback(() => {
-    downloadImage(program, 'png', program.mode === 'video' ? currentTime : 0, 1).catch(() => {
+    downloadImage(
+      program,
+      'png',
+      program.mode === 'video' ? currentTime : 0,
+      1,
+      sharedMediaRegistry
+    ).catch(() => {
       // Errors handled inside export modal for detailed feedback
     });
   }, [program, currentTime]);
+
+  const handleAttachMedia = useCallback(
+    (file: File) => {
+      const registered = sharedMediaRegistry.registerUploadedFile(file);
+      const safeLabel = registered.label.replace(/"/g, "'").replace(/\.[^.]+$/, '') || 'Uploaded Shot';
+      let nextCode = code;
+      if (/\bsrc\s*:\s*"[^"]*"/.test(nextCode)) {
+        nextCode = nextCode.replace(/\bsrc\s*:\s*"[^"]*"/, `src: "${registered.url}"`);
+      } else if (/\b(photo|shot|portrait|clip|videoShot)\b[^{]*\{/.test(nextCode)) {
+        nextCode = nextCode.replace(
+          /(\b(?:photo|shot|portrait|clip|videoShot)\b[^{]*\{)/,
+          `$1\n  src: "${registered.url}"`
+        );
+      } else {
+        const keyword = registered.kind === 'video' ? 'clip' : 'photo';
+        const snippet = `\n${keyword} "${safeLabel}" {\n  src: "${registered.url}"\n  fit: cover\n  focus: (50%, 40%)\n}\n`;
+        nextCode = `${code.trim()}\n${snippet}`;
+      }
+      handleChangeCode(nextCode);
+    },
+    [code, handleChangeCode]
+  );
 
   const navItems: Array<{ id: AppView; label: string }> = [
     { id: 'studio', label: 'Studio' },
@@ -328,6 +360,7 @@ export default function App() {
                 loopEnabled={loopEnabled}
                 onToggleLoop={() => setLoopEnabled((l) => !l)}
                 onQuickSavePng={handleQuickSavePng}
+                onAttachMedia={handleAttachMedia}
               />
             </div>
           </div>

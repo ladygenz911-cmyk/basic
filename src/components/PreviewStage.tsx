@@ -12,8 +12,17 @@ import {
   ChevronUp,
   ChevronDown,
   Download,
+  Upload,
+  Camera,
 } from 'lucide-react';
-import { inspectLayers, renderPrism, type PrismProgram } from '../prism';
+import {
+  extractMediaShots,
+  inspectLayers,
+  renderPrism,
+  sharedMediaRegistry,
+  type PrismProgram,
+} from '../prism';
+import { ShotPromptsModal } from './ShotPromptsModal';
 
 interface PreviewStageProps {
   program: PrismProgram;
@@ -24,6 +33,7 @@ interface PreviewStageProps {
   loopEnabled: boolean;
   onToggleLoop: () => void;
   onQuickSavePng: () => void;
+  onAttachMedia: (file: File) => void;
 }
 
 function formatTimecode(sec: number): string {
@@ -42,21 +52,34 @@ export function PreviewStage({
   loopEnabled,
   onToggleLoop,
   onQuickSavePng,
+  onAttachMedia,
 }: PreviewStageProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [showGrid, setShowGrid] = useState(false);
   const [showSafe, setShowSafe] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [shotsOpen, setShotsOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [mediaVersion, setMediaVersion] = useState(0);
 
   const timeRef = useRef(currentTime);
   timeRef.current = currentTime;
 
   const layers = useMemo(() => inspectLayers(program), [program]);
+  const mediaShots = useMemo(() => extractMediaShots(program), [program]);
   const isVideo = program.mode === 'video';
   const duration = Math.max(0.2, program.duration);
 
-  // Render whenever program, time, or overlays change
+  // Re-render whenever a real photo/video finishes loading or seeking
+  useEffect(() => {
+    return sharedMediaRegistry.subscribe(() => {
+      setMediaVersion((v) => v + 1);
+    });
+  }, []);
+
+  // Render whenever program, time, media, or overlays change
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -66,8 +89,9 @@ export function PreviewStage({
       height: program.height,
       showGrid,
       showSafeGuides: showSafe,
+      mediaRegistry: sharedMediaRegistry,
     });
-  }, [program, currentTime, isVideo, showGrid, showSafe]);
+  }, [program, currentTime, isVideo, showGrid, showSafe, mediaVersion]);
 
   // Playback loop (only active in video mode)
   useEffect(() => {
@@ -127,6 +151,39 @@ export function PreviewStage({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*,video/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onAttachMedia(file);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Add real photo or video"
+            title="Attach real photo or video"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap shrink-0"
+          >
+            <Upload className="w-3.5 h-3.5 text-[#F5A524]" aria-hidden="true" />
+            <span className="hidden sm:inline">Add Media</span>
+          </button>
+          {mediaShots.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShotsOpen(true)}
+              aria-label="View shot prompts and manifest"
+              title="Shot prompts & JSON manifest"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#CBD5E1] hover:text-[#F8FAFC] hover:bg-white/[0.06] rounded-md transition-colors whitespace-nowrap shrink-0"
+            >
+              <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden md:inline">Prompts</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowGrid((v) => !v)}
@@ -167,8 +224,23 @@ export function PreviewStage({
         </div>
       </div>
 
-      {/* Centered canvas frame */}
-      <div className="flex-1 min-h-0 flex items-center justify-center p-5 lg:p-7 overflow-hidden">
+      {/* Centered canvas frame with drag-and-drop media support */}
+      <div
+        className="relative flex-1 min-h-0 flex items-center justify-center p-5 lg:p-7 overflow-hidden"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          const file = e.dataTransfer.files?.[0];
+          if (file && (file.type.startsWith('image/') || file.type.startsWith('video/'))) {
+            onAttachMedia(file);
+          }
+        }}
+      >
         <div
           className="relative max-w-full max-h-full flex items-center justify-center rounded-md overflow-hidden border border-white/[0.1] shadow-2xl"
           style={{ aspectRatio: `${program.width} / ${program.height}` }}
@@ -180,6 +252,13 @@ export function PreviewStage({
             data-time={currentTime.toFixed(2)}
             className="block max-w-full max-h-[calc(100vh-230px)] w-auto h-auto"
           />
+          {dragging && (
+            <div className="absolute inset-0 bg-[#0E1015]/80 border-2 border-dashed border-[#F5A524] flex flex-col items-center justify-center gap-2 text-[#F8FAFC] pointer-events-none">
+              <Upload className="w-7 h-7 text-[#F5A524]" aria-hidden="true" />
+              <span className="text-sm font-semibold">Drop real photo or video</span>
+              <span className="text-xs text-[#94A3B8]">PNG, JPG, WebP, MP4, or WebM</span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -351,6 +430,12 @@ export function PreviewStage({
           </div>
         )}
       </div>
+
+      <ShotPromptsModal
+        isOpen={shotsOpen}
+        onClose={() => setShotsOpen(false)}
+        program={program}
+      />
     </section>
   );
 }

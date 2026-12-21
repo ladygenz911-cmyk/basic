@@ -91,6 +91,11 @@ export function evalExpr(
         case 'cx': return ctx.w / 2;
         case 'cy': return ctx.h / 2;
         case 'fps': return ctx.fps;
+        case 'bpm': return ctx.bpm;
+        case 'beat': return ctx.beat;
+        case 'beatIndex': return ctx.beatIndex;
+        case 'beatPhase': return ctx.beatPhase;
+        case 'beatPulse': return ctx.beatPulse;
         case 'duration': return ctx.sceneDuration;
         case 'PI':
         case 'pi': return Math.PI;
@@ -240,6 +245,11 @@ function ctxValueByName(name: string, ctx: RenderContextState): RuntimeValue | u
     case 'w': return ctx.w;
     case 'h': return ctx.h;
     case 'fps': return ctx.fps;
+    case 'bpm': return ctx.bpm;
+    case 'beat': return ctx.beat;
+    case 'beatIndex': return ctx.beatIndex;
+    case 'beatPhase': return ctx.beatPhase;
+    case 'beatPulse': return ctx.beatPulse;
     case 'duration': return ctx.sceneDuration;
     default: return undefined;
   }

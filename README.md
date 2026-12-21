@@ -1,27 +1,16 @@
-# Prism v2 — High-Leverage Visual Language for Images, Videos & Anime VFX
+# Prism v4 — Photorealistic Media & Cinema Visual Language
 
-Prism (`.prism`) is a compact, declarative language built so both humans and low-output-token AI assistants (DeepSeek, ChatGPT, Claude, Gemini) can create **advanced images, cinematic videos, and Gojo-vs-Sukuna-style anime fight animations** in just 15–30 lines of code.
+Prism (`.prism`) is a declarative language for **real photography, graded video reels, editorial print layouts, structured AI shot prompts/manifests, and optional motion/AMV overlays**.
 
-## Why DeepSeek Gives Code Instead of an Image/Video (Important!)
+## Why Prism v4?
+- **No box-men for realistic subjects**: Declare real `photo`, `portrait`, `shot`, and `clip` layers with `subject`, `setting`, `lighting`, `camera`, `lens`, `mood`, `style`, and `focus`.
+- **Real Media Compositing**: Drag & drop any real PNG/JPG/WebP photo or MP4/WebM video right onto the live canvas, apply real 35mm color grades (`golden`, `cinema`, `teal-orange`, `noir`, `vintage`, `editorial`), warm highlight `halation`, shallow `dof`, Ken Burns camera moves, captions, and vector frames.
+- **Provider-Agnostic AI Shot Manifests**: Every `shot`/`portrait` compiles into a clean photorealistic prompt and JSON manifest you can copy straight into any image/video generator (Flux, ComfyUI, Midjourney, Veo, Gemini, etc.) — no locked-in paid API required.
+- **Full Overlay & AMV Support**: Boxes, lines, magazine layouts, and beat-synced anime/3D VFX layer seamlessly on top of real photos and videos.
 
-Text-only chat AIs like **DeepSeek** cannot render binary PNG/MP4 files directly inside chat just from reading a GitHub repo link. You have **two zero-setup ways** to see your visual right away without cloning or running `npm run dev`:
-
-1. **Instant Preview Inside DeepSeek Chat**: Ask DeepSeek to output a **single self-contained HTML5 Canvas file** (or **SVG** for images) — click Download/Preview in DeepSeek and it plays/renders right in your browser with Play/Pause and Save PNG!
-2. **One-Click Prism Studio**: Open your hosted Prism Studio link, paste any `.prism` script (even shorthand syntax without colons!), and click **Export** for **PNG**, **JPG**, **WebM Video**, **Storyboard PNG**, **Standalone HTML**, or **Copy Live Render Link** (`#prism=...`) that auto-renders on open.
-
-## What Makes Prism v2 Powerful
-
-- **1-line anime action & VFX primitives**: `fighter` (15 articulated cel-shaded poses with scarf, blade, aura & afterimages), `domain` (`void`, `shrine`, `eclipse`), `beam`, `energyOrb`, `lightning`, `slash`, `shockwave`, `explosion`, `debris`, `crack`, `speedlines`, `aura`, `lensFlare`, `callout`
-- **Sakuga impact engine**: scene-local `effect impactFlash`, `effect invert`, `effect bloom`, `effect chromatic`, plus camera `dutch` tilt, `punch` zoom, and impact-timed `shakeAt`
-- **Forgiving AI-friendly parser**: supports both strict `key: value` and shorthand syntax (`count 140`, CSS `0%/100%` gradient stops, normalized `0..1` coordinates)
-- **Auto-render share links**: `#prism=<encoded>` opens, renders, and plays automatically with zero copy-paste
-- **Safe, deterministic pure-AST runtime**: zero `eval()`
-
-## Run, Test & Validate
-
+## Running Locally & Testing
 ```bash
 npm install
 npm run dev
 npx tsx --test src/prism/prism.test.ts
-npx tsx bin/prism-check.ts path/to/script.prism
 ```

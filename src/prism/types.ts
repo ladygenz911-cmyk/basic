@@ -1,6 +1,6 @@
 export type MediaMode = 'image' | 'video';
 
-export type TransitionType = 'fade' | 'slideLeft' | 'slideRight' | 'slideUp' | 'zoom' | 'wipe' | 'none';
+export type TransitionType = 'fade' | 'slideLeft' | 'slideRight' | 'slideUp' | 'zoom' | 'wipe' | 'flash' | 'glitch' | 'slash' | 'cut' | 'none';
 
 export interface Diagnostic {
   severity: 'error' | 'warning';
@@ -89,6 +89,7 @@ export interface HeaderStmt {
   height?: number;
   duration?: number;
   fps?: number;
+  bpm?: number;
   loop?: boolean;
   line: number;
   col: number;
@@ -217,6 +218,7 @@ export interface PrismProgram {
   height: number;
   duration: number;
   fps: number;
+  bpm: number;
   loop: boolean;
   statements: Statement[];
   scenes: SceneInfo[];
@@ -249,6 +251,11 @@ export interface RenderContextState {
   w: number;
   h: number;
   fps: number;
+  bpm: number;
+  beat: number;
+  beatIndex: number;
+  beatPhase: number;
+  beatPulse: number;
   duration: number;
   sceneT: number;
   sceneProgress: number;

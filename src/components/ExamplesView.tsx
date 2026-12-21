@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { parsePrism, PRISM_EXAMPLES, renderPrism, type PrismExample } from '../prism';
+import { parsePrism, PRISM_EXAMPLES, renderPrism, sharedMediaRegistry, type PrismExample } from '../prism';
 
 interface ExamplesViewProps {
   onOpenExample: (example: PrismExample) => void;
@@ -8,6 +8,13 @@ interface ExamplesViewProps {
 
 function ExampleThumbnail({ example }: { example: PrismExample }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [mediaVersion, setMediaVersion] = useState(0);
+
+  useEffect(() => {
+    return sharedMediaRegistry.subscribe(() => {
+      setMediaVersion((v) => v + 1);
+    });
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -19,8 +26,9 @@ function ExampleThumbnail({ example }: { example: PrismExample }) {
       time: example.thumbnailTime,
       width: thumbW,
       height: thumbH,
+      mediaRegistry: sharedMediaRegistry,
     });
-  }, [example]);
+  }, [example, mediaVersion]);
 
   return (
     <div className="relative aspect-[16/10] w-full bg-[#090B10] overflow-hidden border-b border-white/[0.08] flex items-center justify-center">

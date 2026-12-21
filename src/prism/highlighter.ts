@@ -4,7 +4,7 @@ const STRUCTURAL_KEYWORDS = new Set([
   'image', 'video', 'let', 'const', 'background', 'bg', 'camera', 'def', 'fn',
   'repeat', 'as', 'for', 'in', 'step', 'if', 'else', 'scene', 'transition',
   'effect', 'group', 'at', 'over', 'ease', 'every', 'loop', 'noloop', 'center',
-  'true', 'false', 'and', 'or', 'not',
+  'true', 'false', 'and', 'or', 'not', 'bpm',
 ]);
 
 const BUILTIN_FNS = new Set([
@@ -86,7 +86,7 @@ function highlightLine(line: string): string {
       if (numMatch) {
         const num = numMatch[0];
         const unitRest = line.slice(i + num.length);
-        const unitMatch = unitRest.match(/^(ms|deg|px|fps|s|%)(?![a-zA-Z_])/);
+        const unitMatch = unitRest.match(/^(ms|deg|px|fps|bpm|s|%)(?![a-zA-Z_])/);
         if (unitMatch) {
           out += `<span class="prism-tok-number">${escapeHtml(num)}</span><span class="prism-tok-unit">${escapeHtml(unitMatch[0])}</span>`;
           i += num.length + unitMatch[0].length;

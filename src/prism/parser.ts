@@ -84,6 +84,49 @@ export const LAYER_KEYWORDS = new Set([
   'callout',
   'lensFlare',
   'lensflare',
+  // Prism v3 Sakuga / AMV / 3D Cinema layers
+  'closeup',
+  'animeFace',
+  'animeface',
+  'face',
+  'splitFace',
+  'splitface',
+  'versus',
+  'city3d',
+  'skyline3d',
+  'cube3d',
+  'prisonCube',
+  'prisoncube',
+  'dharmaWheel',
+  'dharmawheel',
+  'wheel',
+  'shrine',
+  'malevolentShrine',
+  'malevolentshrine',
+  'vortex',
+  'hollowPurple',
+  'hollowpurple',
+  'smoke',
+  'smokeCloud',
+  'smokecloud',
+  'inkSplatter',
+  'inksplatter',
+  'splatter',
+  'crosshatch',
+  'hatch',
+  'cleaveGrid',
+  'cleavegrid',
+  'mangaSlash',
+  'mangaslash',
+  'caption',
+  'subtitle',
+  // Prism v4 Photorealistic Media & Cinema layers
+  'photo',
+  'shot',
+  'portrait',
+  'clip',
+  'videoShot',
+  'videoshot',
 ]);
 
 export const ANIM_KEYWORDS = new Set([
@@ -107,6 +150,10 @@ export const VALID_TRANSITIONS = new Set<TransitionType>([
   'slideUp',
   'zoom',
   'wipe',
+  'flash',
+  'glitch',
+  'slash',
+  'cut',
   'none',
 ]);
 
@@ -280,13 +327,16 @@ class Parser {
       } else if (p.type === 'number' && this.peek(1).type === 'ident' && this.peek(1).value === 'fps') {
         stmt.fps = Math.max(1, Math.min(60, parseInt(this.advance().value, 10)));
         this.advance(); // consume 'fps'
+      } else if (p.type === 'number' && this.peek(1).type === 'ident' && this.peek(1).value === 'bpm') {
+        stmt.bpm = Math.max(30, Math.min(300, parseFloat(this.advance().value)));
+        this.advance(); // consume 'bpm'
       } else if (p.type === 'ident' && p.value === 'loop') {
         stmt.loop = true;
         this.advance();
       } else if (p.type === 'ident' && p.value === 'noloop') {
         stmt.loop = false;
         this.advance();
-      } else if (p.type === 'ident' && (p.value === 'size' || p.value === 'duration' || p.value === 'fps')) {
+      } else if (p.type === 'ident' && (p.value === 'size' || p.value === 'duration' || p.value === 'fps' || p.value === 'bpm')) {
         const key = this.advance().value;
         this.match('punct', ':');
         this.match('op', '=');
@@ -299,6 +349,8 @@ class Parser {
           stmt.duration = Math.max(0.2, this.parseDurationNumber(this.advance()));
         } else if (key === 'fps' && val.type === 'number') {
           stmt.fps = Math.max(1, Math.min(60, parseInt(this.advance().value, 10)));
+        } else if (key === 'bpm' && val.type === 'number') {
+          stmt.bpm = Math.max(30, Math.min(300, parseFloat(this.advance().value)));
         }
       } else {
         this.advance();
@@ -519,10 +571,28 @@ class Parser {
     // Optional primary argument (e.g. text "Hello", callout "BOOM", fighter "Gojo", particles rain, domain shrine)
     if (!this.isLineEnd() && !this.check('punct', '{')) {
       const p = this.peek();
-      if ((layerType === 'text' || layerType === 'callout' || layerType === 'fighter') && p.type === 'string') {
+      if (
+        (
+          layerType === 'text' ||
+          layerType === 'callout' ||
+          layerType === 'fighter' ||
+          layerType === 'caption' ||
+          layerType === 'subtitle' ||
+          layerType === 'closeup' ||
+          layerType === 'animeFace' ||
+          layerType === 'face' ||
+          layerType === 'photo' ||
+          layerType === 'shot' ||
+          layerType === 'portrait' ||
+          layerType === 'clip' ||
+          layerType === 'videoShot' ||
+          layerType === 'videoshot'
+        ) &&
+        p.type === 'string'
+      ) {
         primaryArg = this.parsePrimary();
       } else if (
-        (layerType === 'particles' || layerType === 'domain') &&
+        (layerType === 'particles' || layerType === 'domain' || layerType === 'closeup' || layerType === 'animeFace' || layerType === 'face' || layerType === 'city3d') &&
         p.type === 'ident' &&
         p.value !== 'at' &&
         this.peek(1).value !== ':'
@@ -1042,6 +1112,7 @@ function collectProgramMeta(statements: Statement[]): {
   height: number;
   duration: number;
   fps: number;
+  bpm: number;
   loop: boolean;
   scenes: SceneInfo[];
   layerCount: number;
@@ -1054,6 +1125,7 @@ function collectProgramMeta(statements: Statement[]): {
   let height = 720;
   let duration = 6;
   let fps = 30;
+  let bpm = 120;
   let loop = true;
   let explicitMode = false;
   let hasTime = false;
@@ -1077,6 +1149,7 @@ function collectProgramMeta(statements: Statement[]): {
             hasTime = true;
           }
           if (stmt.fps !== undefined) fps = stmt.fps;
+          if (stmt.bpm !== undefined) bpm = stmt.bpm;
           if (stmt.loop !== undefined) loop = stmt.loop;
           break;
         case 'let':
@@ -1133,7 +1206,7 @@ function collectProgramMeta(statements: Statement[]): {
     mode = 'video';
   }
 
-  return { mode, title, width, height, duration, fps, loop, scenes, layerCount, variableNames, componentNames };
+  return { mode, title, width, height, duration, fps, bpm, loop, scenes, layerCount, variableNames, componentNames };
 }
 
 export function parsePrism(source: string): PrismProgram {

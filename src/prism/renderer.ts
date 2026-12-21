@@ -15,6 +15,35 @@ import {
   drawSlashArc,
   drawSpeedlines,
 } from './animeVfx';
+import {
+  drawAmvCaption,
+  drawAnimeCloseup,
+  drawCelSmoke,
+  drawCity3D,
+  drawCleaveGrid,
+  drawCrosshatch,
+  drawCube3D,
+  drawDharmaWheel,
+  drawHollowPurpleVortex,
+  drawInkSplatter,
+  drawMalevolentShrine,
+  drawSplitFace,
+} from './animeCinema';
+import {
+  applyColorGrade,
+  applyDepthBlur,
+  applyGlitchSlices,
+  applyHalation,
+  applyHalftone,
+  applyImpactFrame,
+  applyInkFrame,
+  applyRealBloom,
+  applyRgbSplit,
+  applyZoomBlur,
+} from './postFx';
+import { drawMediaLayer } from './photoLayer';
+import { MEDIA_LAYER_NAMES } from './shots';
+import { sharedMediaRegistry, type PrismMediaRegistry } from './media';
 import { createEnv, evalExpr, isGradient, lookupVar, setVar, toBool, toColorString, toNumber, type Env } from './evaluator';
 import { applyEase, clamp, fbm2D, lerp, mulberry32, valueNoise2D } from './noise';
 import type {
@@ -39,7 +68,10 @@ export interface RenderOptions {
   height?: number;
   showGrid?: boolean;
   showSafeGuides?: boolean;
+  mediaRegistry?: PrismMediaRegistry;
 }
+
+let activeMediaRegistry: PrismMediaRegistry = sharedMediaRegistry;
 
 interface TransformMod {
   dx: number;
@@ -361,8 +393,122 @@ function renderLayer(
 
   const lt = stmt.layerType.toLowerCase();
 
+  // Prism v4 Photorealistic Photo / Shot / Portrait / Video Clip layers
+  if (MEDIA_LAYER_NAMES.has(lt)) {
+    const primaryStr = stmt.primaryArg ? String(evalExpr(stmt.primaryArg, env, state) ?? '') : undefined;
+    const looksLikeSrc =
+      primaryStr !== undefined &&
+      (/^(https?:\/\/|\/|data:|blob:|\.\.?\/)/i.test(primaryStr) ||
+        /\.(png|jpe?g|webp|gif|mp4|webm|mov)(\?.*)?$/i.test(primaryStr));
+    const explicitSrc = getProp(p, ['src', 'url', 'file'], env, state);
+    const src =
+      typeof explicitSrc === 'string' && explicitSrc.trim()
+        ? explicitSrc.trim()
+        : looksLikeSrc
+        ? primaryStr
+        : undefined;
+    const explicitName = getProp(p, ['name', 'title'], env, state);
+    const name =
+      typeof explicitName === 'string' && explicitName.trim()
+        ? explicitName.trim()
+        : !looksLikeSrc && primaryStr
+        ? primaryStr
+        : 'Portrait Shot';
+
+    const hasExplicitSize = p.w !== undefined || p.width !== undefined || p.h !== undefined || p.height !== undefined;
+    const boxW = evalNumProp(p, ['w', 'width'], state.w, env, state, 'x');
+    const boxH = evalNumProp(p, ['h', 'height'], state.h, env, state, 'y');
+    const hasExplicitPos = p.x !== undefined || p.y !== undefined;
+    const fullFrame = !hasExplicitSize && !hasExplicitPos;
+
+    const rawFit = String(getProp(p, ['fit'], env, state) ?? 'cover').toLowerCase();
+    const fit: 'cover' | 'contain' | 'fill' =
+      rawFit === 'contain' ? 'contain' : rawFit === 'fill' ? 'fill' : 'cover';
+
+    let focusX = 0.5;
+    let focusY = lt === 'portrait' ? 0.35 : 0.45;
+    const focusVal = getProp(p, ['focus', 'anchor'], env, state);
+    if (Array.isArray(focusVal) && focusVal.length >= 2) {
+      focusX = clamp(toNumber(focusVal[0]) > 1 ? toNumber(focusVal[0]) / state.w : toNumber(focusVal[0]), 0, 1);
+      focusY = clamp(toNumber(focusVal[1]) > 1 ? toNumber(focusVal[1]) / state.h : toNumber(focusVal[1]), 0, 1);
+    } else if (p.focusX !== undefined || p.focusY !== undefined) {
+      focusX = clamp(evalNumProp(p, ['focusX'], focusX, env, state), 0, 1);
+      focusY = clamp(evalNumProp(p, ['focusY'], focusY, env, state), 0, 1);
+    }
+
+    const kind: 'photo' | 'shot' | 'portrait' | 'clip' | 'videoShot' =
+      lt === 'videoshot' ? 'videoShot' : (lt as 'photo' | 'shot' | 'portrait' | 'clip');
+
+    const strProp = (keys: string[]) => {
+      const v = getProp(p, keys, env, state);
+      return v !== undefined && v !== null ? String(v) : undefined;
+    };
+
+    const borderRaw = getProp(p, ['border', 'stroke'], env, state);
+    const borderColor = borderRaw !== undefined ? toColorString(borderRaw, '#ffffff') : undefined;
+    const borderWidth = borderColor ? evalNumProp(p, ['borderWidth', 'strokeWidth'], 2, env, state) : 0;
+
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha *= totalOpacity;
+    if (typeof blend === 'string' && blend) {
+      try {
+        ctx.globalCompositeOperation = blend as GlobalCompositeOperation;
+      } catch {
+        // ignore invalid blend
+      }
+    }
+
+    drawMediaLayer(
+      ctx,
+      {
+        kind,
+        name,
+        src,
+        subject: strProp(['subject', 'prompt']),
+        setting: strProp(['setting', 'location', 'background']),
+        lighting: strProp(['lighting', 'light']),
+        camera: strProp(['camera']),
+        lens: strProp(['lens']),
+        mood: strProp(['mood']),
+        style: strProp(['style', 'quality']),
+        x: fullFrame ? state.w / 2 : x,
+        y: fullFrame ? state.h / 2 : y,
+        w: boxW,
+        h: boxH,
+        fit,
+        focusX,
+        focusY,
+        zoom: evalNumProp(p, ['zoom'], staticScale, env, state),
+        panX: evalNumProp(p, ['panX'], 0, env, state, 'x'),
+        panY: evalNumProp(p, ['panY'], 0, env, state, 'y'),
+        motion: String(getProp(p, ['motion', 'kenBurns'], env, state) ?? 'none'),
+        brightness: evalNumProp(p, ['exposure', 'brightness'], 1, env, state),
+        contrast: evalNumProp(p, ['contrast'], 1, env, state),
+        saturation: evalNumProp(p, ['saturation', 'saturate'], 1, env, state),
+        blur,
+        sepia: evalNumProp(p, ['sepia'], 0, env, state),
+        grayscale: evalNumProp(p, ['grayscale', 'bw'], 0, env, state),
+        hue: evalNumProp(p, ['hue', 'hueRotate'], 0, env, state),
+        warmth: evalNumProp(p, ['warmth', 'temperature', 'temp'], 0, env, state),
+        radius: evalNumProp(p, ['radius', 'rounded'], 0, env, state),
+        borderColor,
+        borderWidth,
+        videoOffset: evalNumProp(p, ['offset', 'start'], 0, env, state),
+        videoRate: evalNumProp(p, ['rate', 'speed', 'playbackRate'], 1, env, state),
+        shadowStrength: shadow,
+        fullFrame,
+      },
+      state,
+      activeMediaRegistry
+    );
+
+    ctx.restore();
+    return;
+  }
+
   // Environment / Procedural full-canvas layers (ignore origin transform unless explicitly scaled)
-  if (['sky', 'stars', 'clouds', 'aurora', 'mountains', 'water', 'pinerow', 'cityline', 'particles', 'grid', 'dots', 'domain', 'speedlines'].includes(lt)) {
+  if (['sky', 'stars', 'clouds', 'aurora', 'mountains', 'water', 'pinerow', 'cityline', 'particles', 'grid', 'dots', 'domain', 'speedlines', 'splitface', 'versus', 'city3d', 'skyline3d', 'shrine', 'malevolentshrine', 'crosshatch', 'hatch', 'cleavegrid', 'mangaslash'].includes(lt)) {
     drawProceduralLayer(ctx, lt, p, env, state, stmt.primaryArg);
     ctx.restore();
     return;
@@ -530,10 +676,24 @@ function renderLayer(
       ctx.restore();
       ctx.save();
       ctx.globalAlpha *= totalOpacity;
-      const x1 = evalNumProp(p, ['x1', 'x'], state.w * 0.2, env, state, 'x');
-      const y1 = evalNumProp(p, ['y1', 'y'], state.h * 0.5, env, state, 'y');
-      const x2 = evalNumProp(p, ['x2'], state.w * 0.8, env, state, 'x');
-      const y2 = evalNumProp(p, ['y2'], state.h * 0.5, env, state, 'y');
+      const fromVal = getProp(p, ['from', 'start'], env, state);
+      const toVal = getProp(p, ['to', 'end'], env, state);
+      const x1 =
+        Array.isArray(fromVal) && fromVal.length >= 2
+          ? toNumber(fromVal[0])
+          : evalNumProp(p, ['x1', 'x'], state.w * 0.2, env, state, 'x');
+      const y1 =
+        Array.isArray(fromVal) && fromVal.length >= 2
+          ? toNumber(fromVal[1])
+          : evalNumProp(p, ['y1', 'y'], state.h * 0.5, env, state, 'y');
+      const x2 =
+        Array.isArray(toVal) && toVal.length >= 2
+          ? toNumber(toVal[0])
+          : evalNumProp(p, ['x2'], state.w * 0.8, env, state, 'x');
+      const y2 =
+        Array.isArray(toVal) && toVal.length >= 2
+          ? toNumber(toVal[1])
+          : evalNumProp(p, ['y2'], state.h * 0.5, env, state, 'y');
       const strokeVal = getProp(p, ['color', 'stroke'], env, state);
       const lw = evalNumProp(p, ['width', 'strokeWidth', 'thickness'], 2, env, state);
       const dash = getProp(p, ['dash'], env, state);
@@ -1113,6 +1273,136 @@ function renderLayer(
       break;
     }
 
+    case 'closeup':
+    case 'animeface':
+    case 'face': {
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= totalOpacity;
+      const charRaw = stmt.primaryArg
+        ? String(evalExpr(stmt.primaryArg, env, state) ?? 'gojo').toLowerCase()
+        : String(getProp(p, ['character', 'char', 'type'], env, state) ?? 'gojo').toLowerCase();
+      const char: 'gojo' | 'sukuna' | 'custom' =
+        charRaw.includes('sukuna') ? 'sukuna' : charRaw.includes('custom') ? 'custom' : 'gojo';
+      const moodRaw = String(getProp(p, ['mood', 'expr'], env, state) ?? (char === 'sukuna' ? 'smirk' : 'calm')).toLowerCase();
+      const mood: 'calm' | 'smirk' | 'fierce' =
+        moodRaw === 'fierce' ? 'fierce' : moodRaw === 'smirk' ? 'smirk' : 'calm';
+      const facingRaw = String(getProp(p, ['facing'], env, state) ?? 'center').toLowerCase();
+      drawAnimeCloseup(ctx, {
+        character: char,
+        x,
+        y,
+        scale: evalNumProp(p, ['scale'], 1.15, env, state) * mod.scaleX,
+        facing: facingRaw === 'left' ? 'left' : facingRaw === 'right' ? 'right' : 'center',
+        accent: evalColorProp(p, ['accent', 'eyes', 'color'], char === 'sukuna' ? '#ef4444' : '#38bdf8', env, state),
+        secondary: evalColorProp(p, ['secondary'], char === 'sukuna' ? '#7f1d1d' : '#a855f7', env, state),
+        hair: evalColorProp(p, ['hair'], char === 'sukuna' ? '#14090d' : '#f8fafc', env, state),
+        skin: evalColorProp(p, ['skin'], char === 'sukuna' ? '#d2aba0' : '#f6e7df', env, state),
+        bgTint: evalColorProp(p, ['bg'], '#050814', env, state),
+        aura: evalNumProp(p, ['aura'], 1.1, env, state),
+        intensity: evalNumProp(p, ['intensity', 'glow'], 1.1, env, state),
+        t: state.t,
+        beatPulse: state.beatPulse,
+        mood,
+        blindfold: p.blindfold ? toBool(evalExpr(p.blindfold, env, state)) : false,
+        marks: p.marks ? toBool(evalExpr(p.marks, env, state)) : char === 'sukuna',
+        opacity: 1,
+      });
+      break;
+    }
+
+    case 'cube3d':
+    case 'prisoncube': {
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= totalOpacity;
+      const sz = evalUnitSizeProp(p, ['size', 'r', 'radius'], 95, env, state, 'min');
+      const col = evalColorProp(p, ['color', 'fill'], '#2e1065', env, state);
+      const acc = evalColorProp(p, ['accent'], '#a855f7', env, state);
+      const spin = evalNumProp(p, ['spin', 'speed'], 0.85, env, state);
+      const eyes = p.eyes !== undefined ? toBool(evalExpr(p.eyes, env, state)) : true;
+      drawCube3D(ctx, x, y, sz, col, acc, state.t, spin, eyes);
+      break;
+    }
+
+    case 'dharmawheel':
+    case 'wheel': {
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= totalOpacity;
+      const rad = evalUnitSizeProp(p, ['r', 'radius', 'size'], 150, env, state, 'min');
+      const tilt = evalNumProp(p, ['tilt', 'angle'], 38, env, state);
+      const col = evalColorProp(p, ['color', 'accent'], '#fbbf24', env, state);
+      const spokes = evalNumProp(p, ['spokes', 'count'], 8, env, state);
+      const spin = evalNumProp(p, ['spin', 'speed'], 0.65, env, state);
+      const glow = evalNumProp(p, ['glow'], 1.15, env, state);
+      drawDharmaWheel(ctx, x, y, rad, tilt, col, spokes, spin, glow, state.t);
+      break;
+    }
+
+    case 'vortex':
+    case 'hollowpurple': {
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= totalOpacity;
+      const rad = evalUnitSizeProp(p, ['r', 'radius', 'size'], 92, env, state, 'min');
+      const prog = clamp(evalNumProp(p, ['progress', 'p'], state.sceneProgress, env, state), 0, 1);
+      drawHollowPurpleVortex(ctx, x, y, rad, prog, state.t);
+      break;
+    }
+
+    case 'smoke':
+    case 'smokecloud': {
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= totalOpacity;
+      const sz = evalUnitSizeProp(p, ['size', 'r', 'radius'], 120, env, state, 'min');
+      const col = evalColorProp(p, ['color'], '#b47448', env, state);
+      const shCol = evalColorProp(p, ['shadow', 'shadowColor'], '#5c331c', env, state);
+      const acc = evalColorProp(p, ['accent'], '#fdba74', env, state);
+      const count = Math.max(4, Math.min(36, Math.round(evalNumProp(p, ['count'], 14, env, state))));
+      const seed = Math.round(evalNumProp(p, ['seed'], 17, env, state));
+      const prog = clamp(evalNumProp(p, ['progress', 'p'], state.sceneProgress, env, state), 0, 1);
+      drawCelSmoke(ctx, x, y, sz, col, shCol, acc, count, seed, prog);
+      break;
+    }
+
+    case 'inksplatter':
+    case 'splatter': {
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= totalOpacity;
+      const rad = evalUnitSizeProp(p, ['r', 'radius', 'size'], 280, env, state, 'min');
+      const col = evalColorProp(p, ['color'], '#07070b', env, state);
+      const count = Math.max(8, Math.min(80, Math.round(evalNumProp(p, ['count'], 34, env, state))));
+      const seed = Math.round(evalNumProp(p, ['seed'], 31, env, state));
+      drawInkSplatter(ctx, x, y, rad, col, count, seed);
+      break;
+    }
+
+    case 'caption':
+    case 'subtitle': {
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= totalOpacity;
+      const startAt = p.at !== undefined ? evalNumProp(p, ['at'], 0, env, state) : -1;
+      const endAt = p.end !== undefined ? evalNumProp(p, ['end'], 9999, env, state) : 9999;
+      if (startAt >= 0 && (state.sceneT < startAt || state.sceneT > endAt)) {
+        break;
+      }
+      const label = stmt.primaryArg
+        ? String(evalExpr(stmt.primaryArg, env, state) ?? '')
+        : String(getProp(p, ['text', 'label'], env, state) ?? '');
+      const size = evalNumProp(p, ['size', 'fontSize'], 52, env, state);
+      const col = evalColorProp(p, ['color', 'fill'], '#ffffff', env, state);
+      const acc = evalColorProp(p, ['accent', 'glow'], '#38bdf8', env, state);
+      const stroke = evalColorProp(p, ['stroke'], '#05060b', env, state);
+      const weight = String(getProp(p, ['weight'], env, state) ?? '800');
+      const tracking = evalNumProp(p, ['tracking'], 2, env, state);
+      drawAmvCaption(ctx, label, x, y, size, col, acc, stroke, weight, state.beatPulse, tracking);
+      break;
+    }
+
     default:
       break;
   }
@@ -1557,6 +1847,48 @@ function drawProceduralLayer(
     const style = String(getProp(p, ['style', 'type'], env, state) ?? 'radial');
     drawSpeedlines(ctx, w, h, scx, scy, count, innerR, col, speed, style, t);
   }
+
+  if (lt === 'splitface' || lt === 'versus') {
+    const lc = evalColorProp(p, ['left', 'color'], '#ef4444', env, state);
+    const rc = evalColorProp(p, ['right', 'accent'], '#38bdf8', env, state);
+    drawSplitFace(ctx, w, h, lc, rc, t, state.beatPulse, 1);
+  }
+
+  if (lt === 'city3d' || lt === 'skyline3d') {
+    const skyTop = evalColorProp(p, ['top', 'sky'], '#070a18', env, state);
+    const skyBottom = evalColorProp(p, ['bottom', 'fog'], '#2b1348', env, state);
+    const accent = evalColorProp(p, ['accent', 'color'], '#a855f7', env, state);
+    const tower = evalColorProp(p, ['tower', 'building'], '#0f172a', env, state);
+    const speed = evalNumProp(p, ['speed'], 1.2, env, state);
+    const ruins = p.ruins !== undefined ? toBool(evalExpr(p.ruins, env, state)) : true;
+    const tilt = evalNumProp(p, ['tilt', 'dutch'], 0, env, state);
+    drawCity3D(ctx, w, h, skyTop, skyBottom, accent, tower, speed, ruins, tilt, t);
+  }
+
+  if (lt === 'shrine' || lt === 'malevolentshrine') {
+    const cx = evalNumProp(p, ['x'], w * 0.5, env, state, 'x');
+    const cy = evalNumProp(p, ['y'], h * 0.5, env, state, 'y');
+    const acc = evalColorProp(p, ['accent', 'color'], '#ef4444', env, state);
+    const dark = evalColorProp(p, ['dark', 'bg'], '#2a060b', env, state);
+    const sc = evalNumProp(p, ['scale'], 1.0, env, state);
+    drawMalevolentShrine(ctx, w, h, cx, cy, acc, dark, sc, t);
+  }
+
+  if (lt === 'crosshatch' || lt === 'hatch') {
+    const col = evalColorProp(p, ['color'], '#09090d', env, state);
+    const spacing = evalNumProp(p, ['spacing', 'gap'], 16, env, state);
+    const angle = evalNumProp(p, ['angle'], -35, env, state);
+    const opacity = evalNumProp(p, ['opacity'], 0.22, env, state);
+    drawCrosshatch(ctx, w, h, col, spacing, angle, opacity);
+  }
+
+  if (lt === 'cleavegrid' || lt === 'mangaslash') {
+    const count = Math.max(4, Math.min(48, Math.round(evalNumProp(p, ['count'], 16, env, state))));
+    const col = evalColorProp(p, ['color'], '#ef4444', env, state);
+    const core = evalColorProp(p, ['core'], '#ffffff', env, state);
+    const seed = Math.round(evalNumProp(p, ['seed'], 13, env, state));
+    drawCleaveGrid(ctx, w, h, count, col, core, seed, t);
+  }
 }
 
 function mixWithFog(base: string, fog: string, amount: number): string {
@@ -1692,27 +2024,68 @@ function applyPostEffects(
       }
     } else if (et === 'bloom') {
       const strength = clamp(evalNumProp(p, ['strength', 'amount'], 0.35, env, state), 0, 1);
-      const col = evalColorProp(p, ['color'], '#38bdf8', env, state);
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.65);
-      g.addColorStop(0, withAlpha(col, strength * 0.45));
-      g.addColorStop(1, withAlpha(col, 0));
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-      ctx.restore();
-    } else if (et === 'chromatic') {
-      const amt = evalNumProp(p, ['amount', 'strength'], 6, env, state);
-      if (amt > 0.5) {
+      const col = getProp(p, ['color'], env, state);
+      applyRealBloom(ctx, strength, col !== undefined ? toColorString(col) : undefined);
+    } else if (et === 'chromatic' || et === 'rgbsplit') {
+      const amt = evalNumProp(p, ['amount', 'strength'], 8, env, state);
+      const angle = evalNumProp(p, ['angle'], 0, env, state);
+      const beatBoost = p.beat !== undefined && toBool(evalExpr(p.beat, env, state)) ? state.beatPulse * 6 : 0;
+      applyRgbSplit(ctx, w, h, amt + beatBoost, angle);
+    } else if (et === 'impactframe' || et === 'manga') {
+      const atT = p.at !== undefined ? evalNumProp(p, ['at'], 0, env, state) : -1;
+      const dur = Math.max(0.04, evalNumProp(p, ['duration', 'dur'], 0.14, env, state));
+      const active = atT < 0 || (state.sceneT >= atT && state.sceneT <= atT + dur);
+      if (active) {
+        const thresh = evalNumProp(p, ['threshold'], 128, env, state);
+        const inv = p.invert !== undefined ? toBool(evalExpr(p.invert, env, state)) : false;
+        const paper = evalColorProp(p, ['color', 'paper'], '#f8fafc', env, state);
+        const ink = evalColorProp(p, ['ink'], '#050508', env, state);
+        applyImpactFrame(ctx, w, h, thresh, inv, paper, ink);
+      }
+    } else if (et === 'glitch') {
+      const atT = p.at !== undefined ? evalNumProp(p, ['at'], 0, env, state) : -1;
+      const dur = Math.max(0.04, evalNumProp(p, ['duration', 'dur'], 0.18, env, state));
+      const active = atT < 0 || (state.sceneT >= atT && state.sceneT <= atT + dur);
+      if (active) {
+        const amt = evalNumProp(p, ['amount', 'strength'], 14, env, state);
+        applyGlitchSlices(ctx, w, h, amt, frame * 19 + 5);
+      }
+    } else if (et === 'halftone') {
+      const size = evalNumProp(p, ['size', 'gap'], 10, env, state);
+      const op = evalNumProp(p, ['opacity', 'strength'], 0.24, env, state);
+      const col = evalColorProp(p, ['color'], '#000000', env, state);
+      applyHalftone(ctx, w, h, size, op, col);
+    } else if (et === 'zoomblur') {
+      const strength = evalNumProp(p, ['strength', 'amount'], 0.22, env, state);
+      const samples = evalNumProp(p, ['samples'], 4, env, state);
+      applyZoomBlur(ctx, strength, samples);
+    } else if (et === 'beatflash') {
+      const strength = clamp(evalNumProp(p, ['strength', 'amount'], 0.28, env, state), 0, 1);
+      const col = evalColorProp(p, ['color'], '#ffffff', env, state);
+      const a = state.beatPulse * strength;
+      if (a > 0.01) {
         ctx.save();
         ctx.globalCompositeOperation = 'screen';
-        ctx.strokeStyle = `rgba(255,0,80,${clamp(amt / 40, 0.08, 0.32)})`;
-        ctx.lineWidth = Math.max(4, amt * 1.1);
-        ctx.strokeRect(0, 0, w, h);
-        ctx.strokeStyle = `rgba(0,220,255,${clamp(amt / 40, 0.08, 0.32)})`;
-        ctx.strokeRect(amt * 0.5, 0, w - amt, h);
+        ctx.fillStyle = withAlpha(col, a);
+        ctx.fillRect(0, 0, w, h);
         ctx.restore();
       }
+    } else if (et === 'inkframe') {
+      const thick = evalNumProp(p, ['thickness', 'size'], 12, env, state);
+      const col = evalColorProp(p, ['color'], '#050508', env, state);
+      applyInkFrame(ctx, w, h, thick, col);
+    } else if (et === 'grade' || et === 'lut' || et === 'colorgrade') {
+      const preset = String(getProp(p, ['preset', 'style', 'look', 'name'], env, state) ?? 'cinema');
+      const strength = clamp(evalNumProp(p, ['strength', 'amount', 'intensity'], 0.72, env, state), 0, 1);
+      applyColorGrade(ctx, w, h, preset, strength);
+    } else if (et === 'halation') {
+      const strength = clamp(evalNumProp(p, ['strength', 'amount', 'intensity'], 0.28, env, state), 0, 1);
+      const col = evalColorProp(p, ['color', 'tint'], '#ff6b35', env, state);
+      applyHalation(ctx, strength, col);
+    } else if (et === 'dof' || et === 'tiltshift' || et === 'depthblur') {
+      const amount = evalNumProp(p, ['amount', 'blur', 'strength'], 6, env, state);
+      const focusY = evalNumProp(p, ['focusY', 'focus'], 0.44, env, state);
+      applyDepthBlur(ctx, amount, focusY > 1 ? focusY / h : focusY);
     }
   }
 }
@@ -1921,13 +2294,18 @@ export function renderPrism(
   program: PrismProgram,
   options: RenderOptions = {}
 ): void {
+  const prevRegistry = activeMediaRegistry;
+  activeMediaRegistry = options.mediaRegistry ?? sharedMediaRegistry;
   const outW = options.width ?? program.width;
   const outH = options.height ?? program.height;
   if (canvas.width !== outW) canvas.width = outW;
   if (canvas.height !== outH) canvas.height = outH;
 
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) {
+    activeMediaRegistry = prevRegistry;
+    return;
+  }
 
   // Logical coordinate system always matches authored program resolution
   const w = program.width;
@@ -1939,6 +2317,12 @@ export function renderPrism(
   const rawT = options.time ?? 0;
   const t = program.loop && program.mode === 'video' ? ((rawT % dur) + dur) % dur : clamp(rawT, 0, dur);
 
+  const bpm = Math.max(30, program.bpm || 120);
+  const beat = t * (bpm / 60);
+  const beatIndex = Math.floor(beat);
+  const beatPhase = beat - beatIndex;
+  const beatPulse = Math.pow(1 - beatPhase, 3);
+
   const state: RenderContextState = {
     t,
     progress: clamp(t / dur, 0, 1),
@@ -1946,6 +2330,11 @@ export function renderPrism(
     w,
     h,
     fps: program.fps,
+    bpm,
+    beat,
+    beatIndex,
+    beatPhase,
+    beatPulse,
     duration: dur,
     sceneT: t,
     sceneProgress: clamp(t / dur, 0, 1),
@@ -2007,8 +2396,27 @@ export function renderPrism(
         ctx.beginPath();
         ctx.rect(0, 0, w * k, h);
         ctx.clip();
+      } else if (tr === 'slash') {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(w * (k * 1.4), 0);
+        ctx.lineTo(w * (k * 1.4 - 0.35), h);
+        ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.clip();
+      } else if (tr === 'cut') {
+        ctx.globalAlpha = 1;
+      } else if (tr === 'glitch' || tr === 'flash') {
+        ctx.globalAlpha = k > 0.35 ? 1 : k / 0.35;
       }
       renderSceneToCanvas(ctx, active, sharedStmts, { ...defs }, [], state, w, h);
+      if (tr === 'flash') {
+        const fl = 1 - Math.abs(k - 0.5) * 2;
+        ctx.fillStyle = withAlpha('#ffffff', fl * 0.9);
+        ctx.fillRect(0, 0, w, h);
+      } else if (tr === 'glitch') {
+        applyGlitchSlices(ctx, w, h, (1 - Math.abs(k - 0.5) * 2) * 22, state.frame * 13);
+      }
       ctx.restore();
 
       // Apply global post-effects once on top
@@ -2053,6 +2461,7 @@ export function renderPrism(
   }
 
   ctx.restore();
+  activeMediaRegistry = prevRegistry;
 }
 
 function drawStudioGrid(ctx: CanvasRenderingContext2D, w: number, h: number): void {
