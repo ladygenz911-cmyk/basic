@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #0e1015;
+    color: #f1f5f9;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    &:focus-visible {
+      outline: 2px solid #f5a524;
+      outline-offset: 2px;
+    }
+  }
+}
+
+/* Subtle studio scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+}
+
+/* Prism syntax highlighting tokens */
+.prism-tok-keyword { color: #f5a524; font-weight: 500; }
+.prism-tok-layer { color: #7dd3fc; }
+.prism-tok-number { color: #fbbf24; }
+.prism-tok-unit { color: #f59e0b; }
+.prism-tok-string { color: #86efac; }
+.prism-tok-color { color: #f9a8d4; }
+.prism-tok-comment { color: #64748b; font-style: italic; }
+.prism-tok-prop { color: #cbd5e1; }
+.prism-tok-fn { color: #c4b5fd; }
+.prism-tok-punct { color: #94a3b8; }

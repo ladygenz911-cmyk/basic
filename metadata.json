@@ -1,0 +1,6 @@
+{
+  "name": "Prism",
+  "description": "A declarative programming language and live studio for creating images and videos with clean, human- and AI-readable code.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
