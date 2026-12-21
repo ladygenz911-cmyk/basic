@@ -9,3 +9,4 @@ export * from './highlighter';
 export * from './exporter';
 export * from './examples';
 export * from './llmSpec';
+export * from './shareLink';

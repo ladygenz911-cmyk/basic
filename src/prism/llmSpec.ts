@@ -148,11 +148,17 @@ export const LLM_SPEC_MARKDOWN = `# Prism v2 Language Spec (Compact LLM Referenc
 
 Prism (\`.prism\`) is a high-leverage declarative language for generating **images**, **cinematic videos**, and **anime fight animations** (Gojo vs Sukuna style) in very few lines — built specifically so low-output-token AI models stay fast and accurate.
 
-## Strict Syntax Rules
+## IMPORTANT: How to Respond to the User
+- **NEVER tell the user to run \`git clone\`, \`npm install\`, or \`npm run dev\`.**
+- Check what the user wants:
+  - **If the user wants to SEE the image/animation immediately inside this chat** (no external app): return a **single self-contained \`\`\`html file** (using HTML5 Canvas \`requestAnimationFrame\` + a "Save PNG" / "Play/Pause" bar) OR a **single \`\`\`svg** for still images — so the user can preview/open it directly with **one click**.
+  - **If the user asks for \`.prism\` code for Prism Studio**: return **only** valid \`.prism\` code inside one \`\`\`prism code block (always start with \`image\` or \`video\` header and use \`key: value\` colons).
+
+## Strict Prism Syntax Rules
 1. Return **only** valid \`.prism\` code inside one \`\`\`prism code block.
 2. Start with a header: \`image "Title" 1080x1350\` OR \`video "Title" 1280x720 10s 30fps loop\`.
 3. Never use JS syntax (\`import\`, \`function\`, \`const\`, \`var\`, \`let x;\`). Use \`let x = expr\`.
-4. Units: \`50%\`, \`120\`, \`2.5s\`, \`45deg\`, \`center\`. Comments: \`#\` or \`//\`.
+4. Always use colons for properties (\`count: 140\`, \`opacity: 0.7\`, \`height: 70%\`). Units: \`50%\`, \`120\`, \`2.5s\`, \`45deg\`, \`center\`. Comments: \`#\` or \`//\`.
 5. Colors: \`#38bdf8\`, alpha \`cyan @ 0.4\`, \`rgb()\`, \`rgba()\`, \`hsl(h,s,l)\`, named (\`obsidian, ivory, cream, gold, amber, sunset, coral, rose, crimson, sky, blue, indigo, violet, teal, emerald, mint, midnight, slate, silver, white, black, transparent\`).
 6. Gradients: \`linear(top -> bottom, #050814, #1e293b)\`, \`linear(135deg, c1, c2)\`, \`radial(c1, c2, transparent)\`, \`conic(0deg, c1, c2)\`.
 
@@ -191,7 +197,7 @@ Transitions: \`fade, slideLeft, slideRight, slideUp, zoom, wipe, none\`.
 - \`speedlines at center count: 80 inner: 180 color: #fff @ 0.28 speed: 22 style: radial\` (or \`horizontal\`)
 - \`aura at (50%, 60%) r: 90 height: 220 color: #38bdf8 intensity: 1.2\`
 - \`lensFlare at (50%, 54%) color: #a855f7 size: 220\`
-- \`callout "CLEAVE!" at (50%, 25%) size: 84 color: #fde047 stroke: #090b10 angle: -7 shake: 5\`
+- \`callout "CLEAVE!" at (50%, 31%) size: 68 color: #fde047 stroke: #090b10 angle: -6 shake: 4\`
 
 ## General Shapes, Environments & Charts
 - **Shapes**: \`circle, ellipse, rect, rounded, square, ring, arc, polygon, star, line, wave, path, bezier, burst, crosshair, badge, text\`
@@ -224,7 +230,7 @@ crack at (50%, 54%) r: 340 branches: 12 color: #f8fafc @ 0.85 width: 2.8 seed: 1
 lightning from: (50%, 54%) to: (18%, 22%) color: #38bdf8 width: 4 jitter: 36 branches: 3 seed: 5
 lightning from: (50%, 54%) to: (82%, 18%) color: #ef4444 width: 4 jitter: 36 branches: 3 seed: 14
 shockwave at (50%, 54%) r: 520 width: 16 color: #a855f7 count: 3 progress: fract(t * 0.85)
-callout "CLASH!" at (50%, 22%) size: 80 color: #fde047 stroke: #050814 angle: -5 shake: 4
+callout "CLASH!" at (50%, 30%) size: 68 color: #fde047 stroke: #050814 angle: -5 shake: 4
 effect chromatic amount: 12
 effect invert at: 0.75s duration: 0.08s
 effect impactFlash at: 0.85s duration: 0.14s color: #ffffff
@@ -234,21 +240,19 @@ effect letterbox ratio: 2.35
 
 export const README_MARKDOWN = `# Prism v2 — High-Leverage Visual Language for Images, Videos & Anime VFX
 
-Prism (\`.prism\`) is a declarative, compact programming language designed so humans and low-output-token AI models (DeepSeek, ChatGPT, Claude, Gemini) can create **advanced images, cinematic videos, and Gojo-vs-Sukuna-style anime fight animations** in just 15–30 lines of code.
+Prism (\`.prism\`) is a compact, declarative language designed so humans and low-output-token AI assistants (DeepSeek, ChatGPT, Claude, Gemini) can create **advanced images, cinematic videos, and Gojo-vs-Sukuna-style anime fight animations** in just 15–30 lines of code.
+
+## Important Note About Chat AIs (DeepSeek, etc.)
+Text-only chat AIs **cannot output binary PNG/MP4 files directly in chat** from a GitHub link alone — they only output text/code. You have **two zero-setup ways** to see your image or video immediately:
+1. **Instant Preview Inside DeepSeek Chat**: ask DeepSeek to follow \`docs/LLM_SPEC.md\` and return a **single self-contained HTML5 Canvas file** (or **SVG** for images) — click DeepSeek's Download/Preview button and it opens directly in your browser with Play/Pause and Save PNG. No \`npm install\`, no cloning!
+2. **One-Click Prism Studio**: open your hosted Prism Studio link, paste any \`.prism\` script (even shorthand syntax without colons!), and export **PNG**, **JPG**, **Storyboard**, **Standalone HTML**, **WebM Video**, or a **Live Render Link** (\`#prism=...\`) that auto-renders on open.
 
 ## What Makes Prism v2 Powerful
 - **1-Line Anime Action & VFX Primitives**: \`fighter\` (15 articulated cel-shaded poses with scarf/blade/afterimages), \`domain\` (\`void\`, \`shrine\`, \`eclipse\`), \`beam\`, \`energyOrb\`, \`lightning\`, \`slash\`, \`shockwave\`, \`explosion\`, \`debris\`, \`crack\`, \`speedlines\`, \`aura\`, \`lensFlare\`, \`callout\`
 - **Sakuga Impact Engine**: scene-local \`effect impactFlash\`, \`effect invert\`, \`effect bloom\`, \`effect chromatic\`, plus camera \`dutch\` tilt, \`punch\` zoom, and impact-timed \`shakeAt\`
-- **Procedural Environments**: \`sky\`, \`stars\`, \`aurora\`, \`clouds\`, \`mountains\`, \`water\`, \`pineRow\`, \`cityline\`, \`particles\`, \`rays\`, \`lantern\`
-- **Ultra-Low-Token Syntax**: built so AI models never hit reply limits when choreographing multi-scene battles
-- **Safe, Deterministic Pure-AST Runtime**: zero \`eval()\`, frame-exact preview & export to **PNG**, **JPG**, **WebM Video**, and **Storyboard Sheets**
-
-## Using Prism with DeepSeek / Any AI
-1. Push this repository to GitHub.
-2. Share your repo link and ask the AI to read \`docs/LLM_SPEC.md\`:
-   > "Read \`docs/LLM_SPEC.md\` in \`https://github.com/YOUR_USER/prism\`. Write a 10-second multi-scene Prism (\`.prism\`) anime fight video with dashing slashes, opposing energy beams, lightning, domain expansion, and impact flash frames. Return only valid \`.prism\` code."
-3. Paste the returned \`.prism\` script into **Prism Studio** (or build prompts directly in the **GitHub Kit** tab).
-4. Preview live and click **Export** to save PNG, JPG, Storyboard, or WebM video.
+- **Forgiving AI-Friendly Parser**: accepts both strict (\`count: 140\`) and shorthand (\`count 140\`, CSS \`0%/100%\` gradient stops, normalized \`0..1\` coordinates)
+- **Auto-Render Share Links**: share \`#prism=<encoded>\` URLs that open, render, and play immediately with zero copy-paste
+- **Safe, Deterministic Pure-AST Runtime**: zero \`eval()\`, frame-exact preview & export
 
 ## Running Locally & Validating
 \`\`\`bash
@@ -257,11 +261,6 @@ npm run dev
 npx tsx --test src/prism/prism.test.ts
 npx tsx bin/prism-check.ts path/to/your-script.prism
 \`\`\`
-
-## Repository Layout
-- \`src/prism/\` — Lexer, parser, safe AST evaluator, anime VFX engine, procedural renderer, syntax highlighter, and exporters
-- \`docs/LLM_SPEC.md\` — Compact, token-efficient Prism v2 spec engineered for LLMs
-- \`bin/prism-check.ts\` — CLI validator for \`.prism\` scripts
 `;
 
 export function buildAiPrompt(options: {
@@ -272,9 +271,32 @@ export function buildAiPrompt(options: {
   durationSec: number;
   styleNotes: string;
   includeInlineSpec: boolean;
+  outputFormat?: 'prism' | 'instant-html';
 }): string {
   const cleanUrl = options.repoUrl.trim() || 'https://github.com/YOUR_USERNAME/prism';
   const goalText = options.goal.trim() || 'An epic anime duel with dashing slashes, opposing energy beams, crackling lightning, impact flash frames, and a domain expansion finale';
+  const outputFormat = options.outputFormat ?? 'prism';
+  const [wStr, hStr] = options.resolution.split('x');
+  const wNum = parseInt(wStr || '1280', 10);
+  const hNum = parseInt(hStr || '720', 10);
+
+  if (outputFormat === 'instant-html') {
+    return [
+      `Do NOT tell me to run git clone, npm install, or npm run dev.`,
+      `Create a single, 100% self-contained HTML file that renders immediately when opened in any browser (no external libraries or APIs):`,
+      ``,
+      `Visual goal (${options.mode}, ${wNum}x${hNum}${options.mode === 'video' ? `, ${options.durationSec}s looping animation` : ''}):`,
+      `"${goalText}"`,
+      options.styleNotes.trim() ? `Style direction: ${options.styleNotes.trim()}` : '',
+      ``,
+      `Requirements:`,
+      `- Output ONE complete \`\`\`html code block with full HTML5 Canvas rendering (100% inline JS/CSS).`,
+      `- Include a crisp dark viewing frame, Play/Pause button${options.mode === 'video' ? `, smooth 60fps requestAnimationFrame loop (${options.durationSec}s)` : ''}, and a "Save PNG" button.`,
+      `- Use rich gradients, atmospheric glow, crisp silhouettes, and cinematic composition.`,
+      `- Output ONLY the \`\`\`html code block. No setup instructions.`,
+    ].filter(Boolean).join('\n');
+  }
+
   const headerSpec =
     options.mode === 'video'
       ? `video "Title" ${options.resolution} ${options.durationSec}s 30fps loop`
@@ -292,11 +314,13 @@ export function buildAiPrompt(options: {
     '',
     `Requirements:`,
     `- Start with: ${headerSpec}`,
-    `- Keep code compact and expressive using Prism's 1-line primitives (fighter, domain, beam, energyOrb, lightning, slash, shockwave, speedlines, sky, mountains, particles, etc.).`,
+    `- Always use colons for properties (e.g. count: 140, opacity: 0.7) and percentages/pixels.`,
+    `- Keep code compact using Prism's 1-line primitives (fighter, domain, beam, energyOrb, lightning, slash, shockwave, speedlines, sky, mountains, particles, etc.).`,
     options.styleNotes.trim() ? `- Style direction: ${options.styleNotes.trim()}` : '',
     options.mode === 'video'
       ? `- Use multi-scene choreography or dynamic camera zoom/dutch/punch/shakeAt with scene-local impactFlash/invert frames.`
       : `- Focus on dramatic composition, contrast, depth, and clean typography.`,
+    `- Do NOT tell me to run npm install or git clone.`,
     `- Output ONLY valid .prism code inside a single \`\`\`prism code block. No JavaScript or prose.`,
   ].filter(Boolean);
 

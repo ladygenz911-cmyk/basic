@@ -183,3 +183,26 @@ test('v2 anime fighters, VFX layers, impact camera, and post effects parse clean
   assert.ok(flashStmt && flashStmt.kind === 'effect' && flashStmt.props.at?.kind === 'number' && flashStmt.props.at.value === 0.85);
 });
 
+test('forgiving parser handles DeepSeek shorthand output with zero diagnostics', async () => {
+  const deepSeekScript = `
+// Prism Visual Language - Mountain Sunrise
+scene "Mountain Sunrise" 0s..4s {
+  background linear(180deg, #07111f 0%, #ff8a5b 100%)
+  stars count 140 opacity 0.7
+  aurora color #4dffb8 opacity 0.18
+  sun at (0.5, 0.48) radius 0.07 color #ffd166 glow 0.55
+  mountains color #17213a height 0.55
+  water color #0a1b2e y 0.72 opacity 0.9
+}
+`;
+  const prog = parsePrism(deepSeekScript);
+  assert.deepEqual(prog.diagnostics, []);
+  assert.equal(prog.mode, 'video');
+  assert.equal(prog.title, 'Mountain Sunrise');
+  assert.equal(prog.duration, 4);
+
+  const { encodePrismCode, decodePrismCode } = await import('./shareLink');
+  const encoded = encodePrismCode(deepSeekScript);
+  assert.equal(decodePrismCode(encoded), deepSeekScript);
+});
+

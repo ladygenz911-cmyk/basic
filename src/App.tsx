@@ -3,6 +3,7 @@ import {
   downloadImage,
   parsePrism,
   PRISM_EXAMPLES,
+  readPrismCodeFromUrl,
   type PrismExample,
 } from './prism';
 import { PrismEditor } from './components/PrismEditor';
@@ -46,13 +47,32 @@ function loadSavedScripts(): SavedScript[] {
 export default function App() {
   const defaultExample = PRISM_EXAMPLES[0];
 
+  const urlPayload = useMemo(() => readPrismCodeFromUrl(), []);
+  const urlProgram = useMemo(
+    () => (urlPayload ? parsePrism(urlPayload.code) : null),
+    [urlPayload]
+  );
+
   const [view, setView] = useState<AppView>('studio');
   const [savedScripts, setSavedScripts] = useState<SavedScript[]>(() => loadSavedScripts());
-  const [activeId, setActiveId] = useState<string>(defaultExample.id);
-  const [scriptName, setScriptName] = useState<string>(defaultExample.title);
-  const [code, setCode] = useState<string>(defaultExample.code);
-  const [currentTime, setCurrentTime] = useState<number>(defaultExample.thumbnailTime);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [activeId, setActiveId] = useState<string>(() =>
+    urlPayload ? `shared-${Date.now()}` : defaultExample.id
+  );
+  const [scriptName, setScriptName] = useState<string>(() =>
+    urlProgram ? urlProgram.title : defaultExample.title
+  );
+  const [code, setCode] = useState<string>(() =>
+    urlPayload ? urlPayload.code : defaultExample.code
+  );
+  const [currentTime, setCurrentTime] = useState<number>(() => {
+    if (urlProgram) {
+      return urlProgram.mode === 'video' ? (urlPayload?.autoPlay ? 0 : Math.min(1.5, urlProgram.duration * 0.4)) : 0;
+    }
+    return defaultExample.thumbnailTime;
+  });
+  const [isPlaying, setIsPlaying] = useState<boolean>(() =>
+    Boolean(urlPayload?.autoPlay && urlProgram?.mode === 'video')
+  );
   const [loopEnabled, setLoopEnabled] = useState<boolean>(true);
   const [exportOpen, setExportOpen] = useState<boolean>(false);
 

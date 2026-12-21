@@ -946,6 +946,10 @@ class Parser {
 
     while (!this.check('eof') && !this.check('punct', ')')) {
       stops.push(this.parseAlpha());
+      // Allow optional CSS-style stop position percentage (e.g. `#07111f 0%`)
+      if (this.peek().type === 'number' && this.peek().unit === '%') {
+        this.advance();
+      }
       this.match('punct', ',');
     }
     this.match('punct', ')');
@@ -1120,6 +1124,9 @@ function collectProgramMeta(statements: Statement[]): {
   if (scenes.length > 0) {
     const maxEnd = Math.max(...scenes.map((s) => s.end));
     if (!explicitMode || maxEnd > duration) duration = maxEnd;
+    if (!explicitMode && title === 'Untitled Prism') {
+      title = scenes[0].name;
+    }
   }
 
   if (!explicitMode && hasTime) {

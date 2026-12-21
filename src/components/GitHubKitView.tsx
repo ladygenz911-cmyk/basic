@@ -19,6 +19,7 @@ export function GitHubKitView() {
   const [resolution, setResolution] = useState('1280x720');
   const [durationSec, setDurationSec] = useState(8);
   const [styleNotes, setStyleNotes] = useState('Minimalist cinema palette, subtle grain, smooth easing');
+  const [outputFormat, setOutputFormat] = useState<'instant-html' | 'prism'>('instant-html');
   const [includeInlineSpec, setIncludeInlineSpec] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -32,8 +33,9 @@ export function GitHubKitView() {
         durationSec,
         styleNotes,
         includeInlineSpec,
+        outputFormat,
       }),
-    [repoUrl, goal, mode, resolution, durationSec, styleNotes, includeInlineSpec]
+    [repoUrl, goal, mode, resolution, durationSec, styleNotes, includeInlineSpec, outputFormat]
   );
 
   const copyText = async (key: string, text: string) => {
@@ -58,13 +60,12 @@ export function GitHubKitView() {
           </p>
         </div>
 
-        {/* 4-step workflow strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 py-6 border-y border-white/[0.08]">
+        {/* 3-step reality-based workflow strip */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 py-6 border-y border-white/[0.08]">
           {[
-            ['01. Push to GitHub', 'Upload this repository so docs/LLM_SPEC.md and README.md are hosted online.'],
-            ['02. Build a Prompt', 'Describe the image or video you want below and copy the ready-made prompt.'],
-            ['03. Ask Any AI', 'Paste it into DeepSeek, Claude, ChatGPT, or Gemini to receive .prism code.'],
-            ['04. Render & Export', 'Paste the .prism code into Studio and export PNG, JPG, or WebM video.'],
+            ['Why Chat AIs Reply with Code', 'DeepSeek cannot generate PNG/MP4 binaries inside chat from a GitHub link alone — it can only output text/code.'],
+            ['Instant Visual (Zero Setup)', 'Pick "Instant HTML Preview" below. DeepSeek outputs one self-contained HTML file with Play/Pause & Save PNG — open with 1 click, no npm install.'],
+            ['Studio & Share Links', 'Or pick "Prism (.prism)", paste into Studio, and export PNG/WebM or a Live Render Link (#prism=...) that auto-plays on open.'],
           ].map(([heading, body]) => (
             <div key={heading}>
               <h2 className="text-sm font-semibold text-[#F8FAFC]">{heading}</h2>
@@ -218,17 +219,34 @@ export function GitHubKitView() {
                 />
               </div>
 
-              <label className="flex items-start gap-2.5 cursor-pointer pt-1">
-                <input
-                  type="checkbox"
-                  checked={includeInlineSpec}
-                  onChange={(e) => setIncludeInlineSpec(e.target.checked)}
-                  className="mt-0.5 accent-[#F5A524]"
-                />
-                <span className="text-xs text-[#94A3B8] leading-relaxed">
-                  Include full language spec inline (best for AI chats that cannot fetch GitHub links automatically).
-                </span>
-              </label>
+              <div>
+                <label htmlFor="kit-output" className="block text-xs font-medium text-[#CBD5E1] mb-1.5">
+                  AI output mode
+                </label>
+                <select
+                  id="kit-output"
+                  value={outputFormat}
+                  onChange={(e) => setOutputFormat(e.target.value as 'instant-html' | 'prism')}
+                  className="w-full px-3 py-2 text-xs bg-[#151821] border border-white/[0.1] rounded-lg text-[#F1F5F9] focus:outline-none focus:border-[#F5A524]"
+                >
+                  <option value="instant-html">Instant HTML Preview (no Studio needed)</option>
+                  <option value="prism">Prism (.prism) for Studio &amp; WebM export</option>
+                </select>
+              </div>
+
+              {outputFormat === 'prism' && (
+                <label className="flex items-start gap-2.5 cursor-pointer pt-1">
+                  <input
+                    type="checkbox"
+                    checked={includeInlineSpec}
+                    onChange={(e) => setIncludeInlineSpec(e.target.checked)}
+                    className="mt-0.5 accent-[#F5A524]"
+                  />
+                  <span className="text-xs text-[#94A3B8] leading-relaxed">
+                    Include full language spec inline (best for AI chats that cannot fetch GitHub links automatically).
+                  </span>
+                </label>
+              )}
             </div>
 
             <div className="lg:col-span-7 flex flex-col">

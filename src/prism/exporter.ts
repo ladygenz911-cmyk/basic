@@ -60,6 +60,44 @@ export function downloadTextFile(filename: string, content: string): void {
   triggerDownload(blob, filename);
 }
 
+export async function downloadStandaloneHtml(
+  program: PrismProgram,
+  time = 0,
+  scale = 1
+): Promise<void> {
+  const canvas = document.createElement('canvas');
+  const w = Math.round(program.width * scale);
+  const h = Math.round(program.height * scale);
+  renderPrism(canvas, program, { time, width: w, height: h });
+  const dataUrl = canvas.toDataURL('image/png');
+  const safeTitle = program.title.replace(/[&<>"']/g, (ch) =>
+    ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'
+  );
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>${safeTitle} — Prism Render</title>
+<style>
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; background:#0e1015; color:#f8fafc; font-family:system-ui,-apple-system,sans-serif; padding:24px; box-sizing:border-box; }
+  img { max-width:100%; max-height:78vh; border-radius:10px; box-shadow:0 24px 64px rgba(0,0,0,0.55); border:1px solid rgba(255,255,255,0.1); }
+  .bar { display:flex; align-items:center; gap:14px; font-size:13px; color:#94a3b8; }
+  a { background:#f5a524; color:#0e1015; text-decoration:none; font-weight:600; padding:8px 16px; border-radius:6px; font-size:12px; }
+</style>
+</head>
+<body>
+  <img src="${dataUrl}" alt="${safeTitle}" />
+  <div class="bar">
+    <span>${safeTitle} · ${w}×${h}</span>
+    <a href="${dataUrl}" download="${slugify(program.title)}.png">Save PNG</a>
+  </div>
+</body>
+</html>`;
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  triggerDownload(blob, `${slugify(program.title)}.html`);
+}
+
 export async function exportStoryboardSheet(
   program: PrismProgram,
   frames = 6

@@ -250,8 +250,49 @@ function evalNumProp(
   state: RenderContextState,
   axis: 'x' | 'y' | 'none' = 'none'
 ): number {
-  const v = getProp(props, keys, env, state, axis);
-  return v !== undefined ? toNumber(v, fallback) : fallback;
+  for (const k of keys) {
+    if (Object.prototype.hasOwnProperty.call(props, k)) {
+      const expr = props[k];
+      const v = evalExpr(expr, env, state, axis);
+      const num = toNumber(v, fallback);
+      // Gracefully interpret bare unitless normalized fractions (e.g. `at (0.5, 0.48)`, `y 0.72`)
+      if (
+        axis !== 'none' &&
+        expr.kind === 'number' &&
+        expr.unit === undefined &&
+        num > 0 &&
+        num < 1
+      ) {
+        return axis === 'x' ? num * state.w : num * state.h;
+      }
+      return num;
+    }
+  }
+  return fallback;
+}
+
+function evalUnitSizeProp(
+  props: Record<string, Expr>,
+  keys: string[],
+  fallback: number,
+  env: Env,
+  state: RenderContextState,
+  basis: 'min' | 'w' | 'h' = 'min'
+): number {
+  for (const k of keys) {
+    if (Object.prototype.hasOwnProperty.call(props, k)) {
+      const expr = props[k];
+      const v = evalExpr(expr, env, state);
+      const num = toNumber(v, fallback);
+      if (expr.kind === 'number' && expr.unit === undefined && num > 0 && num < 1) {
+        if (basis === 'w') return num * state.w;
+        if (basis === 'h') return num * state.h;
+        return num * Math.min(state.w, state.h);
+      }
+      return num;
+    }
+  }
+  return fallback;
 }
 
 function evalColorProp(
@@ -587,7 +628,7 @@ function renderLayer(
 
     case 'sun':
     case 'moon': {
-      const r = evalNumProp(p, ['r', 'radius', 'size'], lt === 'sun' ? 68 : 54, env, state);
+      const r = evalUnitSizeProp(p, ['r', 'radius', 'size'], lt === 'sun' ? 68 : 54, env, state, 'min');
       const col = evalColorProp(p, ['color', 'fill'], lt === 'sun' ? '#ffe082' : '#e2e8f0', env, state);
       const glowAmt = evalNumProp(p, ['glow'], lt === 'sun' ? 0.9 : 0.65, env, state);
 
@@ -1239,7 +1280,7 @@ function drawProceduralLayer(
     const fog = evalColorProp(p, ['fog'], '#f48c5f', env, state);
     const snow = toBool(getProp(p, ['snow'], env, state));
     const seed = Math.round(evalNumProp(p, ['seed'], 7, env, state));
-    const ampScale = evalNumProp(p, ['height', 'amp'], h * 0.26, env, state);
+    const ampScale = evalUnitSizeProp(p, ['height', 'amp'], h * 0.26, env, state, 'h');
 
     for (let l = 0; l < layers; l++) {
       const depth = layers === 1 ? 1 : l / (layers - 1);

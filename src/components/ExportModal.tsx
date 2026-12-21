@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { X, Download, Film, Image as ImageIcon, LayoutGrid, FileCode } from 'lucide-react';
+import { X, Download, Film, Image as ImageIcon, LayoutGrid, FileCode, Link2, Check, Globe } from 'lucide-react';
 import {
+  buildLiveRenderUrl,
   canRecordVideo,
   downloadImage,
   downloadSourceFile,
+  downloadStandaloneHtml,
   exportStoryboardSheet,
   exportWebMVideo,
   type PrismProgram,
@@ -22,8 +24,22 @@ export function ExportModal({ isOpen, onClose, program, code, currentTime }: Exp
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleCopyRenderLink = async () => {
+    try {
+      const shareUrl = buildLiveRenderUrl(code, { play: program.mode === 'video' });
+      await navigator.clipboard.writeText(shareUrl);
+      setLinkCopied(true);
+      setStatus('Live render link copied — anyone opening it sees the rendered result immediately.');
+      setTimeout(() => setLinkCopied(false), 2000);
+      setTimeout(() => setStatus(null), 3200);
+    } catch {
+      setError('Could not copy link to clipboard.');
+    }
+  };
 
   const videoSupported = canRecordVideo();
 
@@ -184,6 +200,31 @@ export function ExportModal({ isOpen, onClose, program, code, currentTime }: Exp
               />
             </div>
           )}
+
+          {/* Direct Share & Offline HTML */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleCopyRenderLink}
+              className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg border border-white/[0.1] bg-[#0E1015] text-xs font-medium text-[#F8FAFC] hover:border-[#F5A524]/60 transition-colors disabled:opacity-50"
+            >
+              {linkCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /> : <Link2 className="w-3.5 h-3.5 text-[#F5A524]" aria-hidden="true" />}
+              {linkCopied ? 'Link Copied' : 'Copy Live Render Link'}
+            </button>
+
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                runAction('Packaging HTML…', () => downloadStandaloneHtml(program, currentTime, 1))
+              }
+              className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg border border-white/[0.1] bg-[#0E1015] text-xs font-medium text-[#CBD5E1] hover:border-white/[0.25] transition-colors disabled:opacity-50"
+            >
+              <Globe className="w-3.5 h-3.5 text-[#CBD5E1]" aria-hidden="true" />
+              Standalone HTML
+            </button>
+          </div>
 
           {/* Download Source */}
           <button
