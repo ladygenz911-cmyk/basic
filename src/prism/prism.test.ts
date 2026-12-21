@@ -140,3 +140,46 @@ test('noise, easing, and color helpers are deterministic', () => {
   assert.equal(withAlpha('#ffffff', 0.5), 'rgba(255, 255, 255, 0.5)');
   assert.equal(mixColors('#000000', '#ffffff', 0.5), 'rgba(128, 128, 128, 1)');
 });
+
+test('v2 anime fighters, VFX layers, impact camera, and post effects parse cleanly', () => {
+  const code = `
+    video "V2 Clash" 1280x720 4s 30fps loop
+    scene "Clash" 0s..4s transition zoom 0.25s {
+      camera { zoom: 1.05 -> 1.18 dutch: -3 shake: 6 shakeAt: 0.8s punch: 0.2 duration: 0.5s }
+      domain shrine color: #24070b accent: #ef4444 speed: 1.4
+      speedlines at center count: 80 inner: 180 color: #ffffff @ 0.28 speed: 22
+      fighter "Azure" at (18%, 62%) -> (36%, 60%) over 0s..0.9s ease outExpo pose: dash facing: right accent: #38bdf8 hair: #f8fafc scarf: true blade: true trail: 4 aura: 1.3 scale: 1.2
+      aura at (50%, 60%) r: 80 height: 220 color: #38bdf8 intensity: 1.2
+      beam from: (24%, 56%) to: (50%, 54%) width: 46 color: #38bdf8 core: #ffffff
+      energyOrb at (50%, 54%) r: 64 color: #a855f7 core: #ffffff glow: 1.5 tendrils: 8
+      lightning from: (50%, 54%) to: (18%, 22%) color: #38bdf8 width: 4 jitter: 32 branches: 3 seed: 5
+      slash at (52%, 52%) angle: -24 length: 780 width: 24 color: #ef4444 progress: p
+      shockwave at (50%, 54%) r: 520 width: 16 color: #a855f7 count: 3 progress: fract(t)
+      explosion at (50%, 50%) r: 300 color: #f97316 core: #fef08a progress: p seed: 13
+      debris at (52%, 58%) count: 32 spread: 420 color: #1e293b accent: #ef4444 progress: p gravity: 240 seed: 8
+      crack at (50%, 54%) r: 340 branches: 12 color: #f8fafc @ 0.85 width: 2.8 seed: 11
+      lensFlare at (50%, 54%) color: #a855f7 size: 220
+      callout "CLEAVE!" at (50%, 24%) size: 84 color: #fde047 stroke: #050814 angle: -5 shake: 4
+      effect bloom strength: 0.45 color: #a855f7
+      effect chromatic amount: 12
+      effect invert at: 0.75s duration: 0.08s
+      effect impactFlash at: 0.85s duration: 0.14s color: #ffffff
+    }
+  `;
+  const prog = parsePrism(code);
+  assert.deepEqual(prog.diagnostics, []);
+  assert.equal(prog.scenes.length, 1);
+  const inspected = inspectLayers(prog);
+  assert.ok(inspected.some((l) => l.type === 'fighter' && l.label.includes('Azure')));
+  assert.ok(inspected.some((l) => l.type === 'domain'));
+  assert.ok(inspected.some((l) => l.type === 'callout' && l.label.includes('CLEAVE!')));
+  assert.ok(inspected.some((l) => l.type === 'effect:impactFlash'));
+  assert.ok(inspected.some((l) => l.type === 'effect:invert'));
+  const sceneStmt = prog.statements.find((s) => s.kind === 'scene');
+  assert.ok(sceneStmt && sceneStmt.kind === 'scene');
+  const invertStmt = sceneStmt.body.find((s) => s.kind === 'effect' && s.effectType === 'invert');
+  const flashStmt = sceneStmt.body.find((s) => s.kind === 'effect' && s.effectType === 'impactFlash');
+  assert.ok(invertStmt && invertStmt.kind === 'effect' && invertStmt.props.at?.kind === 'number' && invertStmt.props.at.value === 0.75);
+  assert.ok(flashStmt && flashStmt.kind === 'effect' && flashStmt.props.at?.kind === 'number' && flashStmt.props.at.value === 0.85);
+});
+

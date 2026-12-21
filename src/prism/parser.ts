@@ -66,6 +66,24 @@ export const LAYER_KEYWORDS = new Set([
   'lantern',
   'badge',
   'crosshair',
+  // Prism v2 Anime & Action VFX layers
+  'fighter',
+  'aura',
+  'lightning',
+  'shockwave',
+  'energyOrb',
+  'energyorb',
+  'orb',
+  'beam',
+  'slash',
+  'speedlines',
+  'explosion',
+  'debris',
+  'crack',
+  'domain',
+  'callout',
+  'lensFlare',
+  'lensflare',
 ]);
 
 export const ANIM_KEYWORDS = new Set([
@@ -498,17 +516,17 @@ class Parser {
     const props: Record<string, Expr> = {};
     const anims: AnimDirective[] = [];
 
-    // Optional primary argument (e.g. text "Hello", particles rain, rays at ...)
+    // Optional primary argument (e.g. text "Hello", callout "BOOM", fighter "Gojo", particles rain, domain shrine)
     if (!this.isLineEnd() && !this.check('punct', '{')) {
       const p = this.peek();
-      if (layerType === 'text' && (p.type === 'string' || p.type === 'ident')) {
-        const next = this.peek(1);
-        if (next.type !== 'punct' || next.value !== ':') {
-          if (p.type === 'string') {
-            primaryArg = this.parsePrimary();
-          }
-        }
-      } else if (layerType === 'particles' && p.type === 'ident' && p.value !== 'at' && this.peek(1).value !== ':') {
+      if ((layerType === 'text' || layerType === 'callout' || layerType === 'fighter') && p.type === 'string') {
+        primaryArg = this.parsePrimary();
+      } else if (
+        (layerType === 'particles' || layerType === 'domain') &&
+        p.type === 'ident' &&
+        p.value !== 'at' &&
+        this.peek(1).value !== ':'
+      ) {
         primaryArg = { kind: 'string', value: this.advance().value, line: p.line, col: p.column };
       }
     }
@@ -578,10 +596,32 @@ class Parser {
       return;
     }
 
-    // Position shorthand: `at (x, y)` or `at center` or `at top` / `at bottom`
+    // Named property `at: <value>` (e.g., `effect impactFlash at: 0.9s`, `effect invert at: 0.75s`)
+    if (tok.value === 'at' && this.peek(1).type === 'punct' && this.peek(1).value === ':') {
+      this.advance(); // 'at'
+      this.advance(); // ':'
+      if (this.check('ident', 'center')) {
+        const c = this.advance();
+        props.x = { kind: 'number', value: 50, unit: '%', line: c.line, col: c.column };
+        props.y = { kind: 'number', value: 50, unit: '%', line: c.line, col: c.column };
+      } else if (this.check('punct', '(')) {
+        const tuple = this.parsePrimary();
+        if (tuple.kind === 'tuple' && tuple.items.length >= 2) {
+          props.x = tuple.items[0];
+          props.y = tuple.items[1];
+        } else {
+          props.at = tuple;
+        }
+      } else {
+        props.at = this.parseExpr();
+      }
+      this.match('punct', ',');
+      return;
+    }
+
+    // Position shorthand: `at (x, y)` or `at center`
     if (tok.value === 'at') {
       this.advance();
-      this.match('punct', ':');
       if (this.check('ident', 'center')) {
         const c = this.advance();
         props.x = { kind: 'number', value: 50, unit: '%', line: c.line, col: c.column };

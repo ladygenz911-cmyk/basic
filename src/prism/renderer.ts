@@ -1,4 +1,20 @@
 import { resolveColorName, withAlpha } from './colors';
+import {
+  drawDebrisField,
+  drawDomainExpansion,
+  drawEnergyAura,
+  drawEnergyBeam,
+  drawEnergyOrb,
+  drawExplosion,
+  drawFighter,
+  drawLensFlare,
+  drawLightningBolt,
+  drawMangaCallout,
+  drawRealityCracks,
+  drawShockwave,
+  drawSlashArc,
+  drawSpeedlines,
+} from './animeVfx';
 import { createEnv, evalExpr, isGradient, lookupVar, setVar, toBool, toColorString, toNumber, type Env } from './evaluator';
 import { applyEase, clamp, fbm2D, lerp, mulberry32, valueNoise2D } from './noise';
 import type {
@@ -305,7 +321,7 @@ function renderLayer(
   const lt = stmt.layerType.toLowerCase();
 
   // Environment / Procedural full-canvas layers (ignore origin transform unless explicitly scaled)
-  if (['sky', 'stars', 'clouds', 'aurora', 'mountains', 'water', 'pinerow', 'cityline', 'particles', 'grid', 'dots'].includes(lt)) {
+  if (['sky', 'stars', 'clouds', 'aurora', 'mountains', 'water', 'pinerow', 'cityline', 'particles', 'grid', 'dots', 'domain', 'speedlines'].includes(lt)) {
     drawProceduralLayer(ctx, lt, p, env, state, stmt.primaryArg);
     ctx.restore();
     return;
@@ -901,6 +917,161 @@ function renderLayer(
       break;
     }
 
+    case 'fighter': {
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= totalOpacity;
+      drawFighter(ctx, {
+        x,
+        y,
+        pose: String(getProp(p, ['pose', 'action'], env, state) ?? 'stance'),
+        facing: String(getProp(p, ['facing', 'dir'], env, state) ?? 'right').toLowerCase() === 'left' ? 'left' : 'right',
+        scale: evalNumProp(p, ['scale'], 1.15, env, state) * mod.scaleX,
+        color: evalColorProp(p, ['color', 'suit'], '#111827', env, state),
+        accent: evalColorProp(p, ['accent', 'energy'], '#38bdf8', env, state),
+        hair: evalColorProp(p, ['hair'], '#f8fafc', env, state),
+        eyes: evalColorProp(p, ['eyes'], evalColorProp(p, ['accent'], '#7dd3fc', env, state), env, state),
+        skin: evalColorProp(p, ['skin'], '#f1d5c4', env, state),
+        scarf: p.scarf ? toBool(evalExpr(p.scarf, env, state)) : false,
+        aura: evalNumProp(p, ['aura'], 0.85, env, state),
+        trail: evalNumProp(p, ['trail', 'afterimage'], 0, env, state),
+        blade: p.blade ? toBool(evalExpr(p.blade, env, state)) : false,
+        t: state.t,
+        opacity: 1,
+      });
+      break;
+    }
+
+    case 'aura': {
+      const r = evalNumProp(p, ['r', 'radius'], 90, env, state);
+      const ah = evalNumProp(p, ['height', 'h'], 220, env, state);
+      const col = evalColorProp(p, ['color'], '#38bdf8', env, state);
+      const intensity = evalNumProp(p, ['intensity', 'strength'], 1.0, env, state);
+      drawEnergyAura(ctx, 0, 0, r, ah, col, intensity, state.t);
+      break;
+    }
+
+    case 'lightning': {
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= totalOpacity;
+      const fromRaw = getProp(p, ['from'], env, state);
+      const toRaw = getProp(p, ['to'], env, state);
+      const x1 = Array.isArray(fromRaw) ? toNumber(fromRaw[0], state.w * 0.25) : evalNumProp(p, ['x1', 'x'], state.w * 0.25, env, state, 'x');
+      const y1 = Array.isArray(fromRaw) ? toNumber(fromRaw[1], state.h * 0.3) : evalNumProp(p, ['y1', 'y'], state.h * 0.3, env, state, 'y');
+      const x2 = Array.isArray(toRaw) ? toNumber(toRaw[0], state.w * 0.75) : evalNumProp(p, ['x2'], state.w * 0.75, env, state, 'x');
+      const y2 = Array.isArray(toRaw) ? toNumber(toRaw[1], state.h * 0.7) : evalNumProp(p, ['y2'], state.h * 0.7, env, state, 'y');
+      const col = evalColorProp(p, ['color'], '#38bdf8', env, state);
+      const lw = evalNumProp(p, ['width', 'thickness'], 4, env, state);
+      const jitter = evalNumProp(p, ['jitter', 'amp'], 32, env, state);
+      const branches = Math.max(0, Math.round(evalNumProp(p, ['branches'], 3, env, state)));
+      const seed = Math.round(evalNumProp(p, ['seed'], 17, env, state));
+      drawLightningBolt(ctx, x1, y1, x2, y2, col, lw, jitter, branches, seed, state.t);
+      break;
+    }
+
+    case 'energyorb':
+    case 'orb': {
+      const r = evalNumProp(p, ['r', 'radius', 'size'], 52, env, state);
+      const col = evalColorProp(p, ['color', 'fill'], '#38bdf8', env, state);
+      const core = evalColorProp(p, ['core'], '#ffffff', env, state);
+      const glowAmt = evalNumProp(p, ['glow'], 1.2, env, state);
+      const tendrils = Math.max(0, Math.round(evalNumProp(p, ['tendrils', 'rings'], 6, env, state)));
+      drawEnergyOrb(ctx, 0, 0, r, col, core, glowAmt, tendrils, state.t);
+      break;
+    }
+
+    case 'beam': {
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= totalOpacity;
+      const fromRaw = getProp(p, ['from'], env, state);
+      const toRaw = getProp(p, ['to'], env, state);
+      const x1 = Array.isArray(fromRaw) ? toNumber(fromRaw[0], state.w * 0.25) : evalNumProp(p, ['x1', 'x'], state.w * 0.25, env, state, 'x');
+      const y1 = Array.isArray(fromRaw) ? toNumber(fromRaw[1], state.h * 0.5) : evalNumProp(p, ['y1', 'y'], state.h * 0.5, env, state, 'y');
+      const x2 = Array.isArray(toRaw) ? toNumber(toRaw[0], state.w * 0.75) : evalNumProp(p, ['x2'], state.w * 0.75, env, state, 'x');
+      const y2 = Array.isArray(toRaw) ? toNumber(toRaw[1], state.h * 0.5) : evalNumProp(p, ['y2'], state.h * 0.5, env, state, 'y');
+      const bw = evalNumProp(p, ['width', 'thickness', 'w'], 44, env, state);
+      const col = evalColorProp(p, ['color'], '#38bdf8', env, state);
+      const core = evalColorProp(p, ['core'], '#ffffff', env, state);
+      const flare = evalNumProp(p, ['flare'], 1.1, env, state);
+      drawEnergyBeam(ctx, x1, y1, x2, y2, bw, col, core, flare, state.t);
+      break;
+    }
+
+    case 'slash': {
+      const ang = evalNumProp(p, ['angle', 'rotate'], -28, env, state);
+      const len = evalNumProp(p, ['length', 'w'], 620, env, state);
+      const sw = evalNumProp(p, ['width', 'thickness'], 18, env, state);
+      const col = evalColorProp(p, ['color'], '#ef4444', env, state);
+      const core = evalColorProp(p, ['core'], '#ffffff', env, state);
+      const prog = clamp(evalNumProp(p, ['progress', 'p'], state.sceneProgress, env, state), 0, 1);
+      drawSlashArc(ctx, 0, 0, ang, len, sw, col, core, prog);
+      break;
+    }
+
+    case 'shockwave': {
+      const r = evalNumProp(p, ['r', 'radius'], 380, env, state);
+      const sw = evalNumProp(p, ['width', 'strokeWidth'], 14, env, state);
+      const col = evalColorProp(p, ['color'], '#f8fafc', env, state);
+      const count = Math.max(1, Math.round(evalNumProp(p, ['count'], 3, env, state)));
+      const prog = clamp(evalNumProp(p, ['progress', 'p'], state.sceneProgress, env, state), 0, 1);
+      drawShockwave(ctx, 0, 0, r, sw, col, count, prog);
+      break;
+    }
+
+    case 'explosion': {
+      const r = evalNumProp(p, ['r', 'radius', 'size'], 240, env, state);
+      const col = evalColorProp(p, ['color'], '#f97316', env, state);
+      const core = evalColorProp(p, ['core'], '#fef08a', env, state);
+      const prog = clamp(evalNumProp(p, ['progress', 'p'], state.sceneProgress, env, state), 0, 1);
+      const seed = Math.round(evalNumProp(p, ['seed'], 9, env, state));
+      drawExplosion(ctx, 0, 0, r, col, core, prog, seed);
+      break;
+    }
+
+    case 'debris': {
+      const count = Math.min(120, Math.max(4, Math.round(evalNumProp(p, ['count'], 32, env, state))));
+      const spread = evalNumProp(p, ['spread', 'r'], 380, env, state);
+      const col = evalColorProp(p, ['color'], '#1e293b', env, state);
+      const accent = evalColorProp(p, ['accent'], '#94a3b8', env, state);
+      const prog = clamp(evalNumProp(p, ['progress', 'p'], state.sceneProgress, env, state), 0, 1);
+      const gravity = evalNumProp(p, ['gravity'], 220, env, state);
+      const seed = Math.round(evalNumProp(p, ['seed'], 5, env, state));
+      drawDebrisField(ctx, 0, 0, count, spread, col, accent, prog, gravity, seed);
+      break;
+    }
+
+    case 'crack': {
+      const r = evalNumProp(p, ['r', 'radius'], 220, env, state);
+      const branches = Math.max(3, Math.round(evalNumProp(p, ['branches', 'count'], 10, env, state)));
+      const col = evalColorProp(p, ['color'], '#f8fafc', env, state);
+      const lw = evalNumProp(p, ['width', 'strokeWidth'], 2.5, env, state);
+      const seed = Math.round(evalNumProp(p, ['seed'], 4, env, state));
+      drawRealityCracks(ctx, 0, 0, r, branches, col, lw, seed);
+      break;
+    }
+
+    case 'lensflare': {
+      const size = evalNumProp(p, ['size', 'r'], 190, env, state);
+      const col = evalColorProp(p, ['color'], '#38bdf8', env, state);
+      drawLensFlare(ctx, 0, 0, size, col);
+      break;
+    }
+
+    case 'callout': {
+      const label = stmt.primaryArg
+        ? String(evalExpr(stmt.primaryArg, env, state) ?? '')
+        : String(getProp(p, ['text', 'label'], env, state) ?? 'IMPACT');
+      const size = evalNumProp(p, ['size', 'fontSize'], 92, env, state);
+      const col = evalColorProp(p, ['color', 'fill'], '#fef08a', env, state);
+      const stroke = evalColorProp(p, ['stroke'], '#090b10', env, state);
+      const angle = evalNumProp(p, ['angle', 'rotate'], -6, env, state);
+      const shake = evalNumProp(p, ['shake'], 4, env, state);
+      drawMangaCallout(ctx, label, 0, 0, size, col, stroke, angle, shake, state.t);
+      break;
+    }
+
     default:
       break;
   }
@@ -1319,6 +1490,31 @@ function drawProceduralLayer(
         ctx.fill();
       }
     }
+    return;
+  }
+
+  if (lt === 'domain') {
+    const styleArg = primaryArg ? evalExpr(primaryArg, env, state) : undefined;
+    const style = String(styleArg ?? getProp(p, ['style', 'type'], env, state) ?? 'void');
+    const col = evalColorProp(p, ['color'], style === 'shrine' ? '#2d0a10' : '#050814', env, state);
+    const accent = evalColorProp(p, ['accent'], style === 'shrine' ? '#ef4444' : '#38bdf8', env, state);
+    const radius = evalNumProp(p, ['radius', 'r'], Math.min(w, h) * 0.65, env, state);
+    const speed = evalNumProp(p, ['speed'], 1.2, env, state);
+    const dcx = evalNumProp(p, ['x'], w * 0.5, env, state, 'x');
+    const dcy = evalNumProp(p, ['y'], h * 0.5, env, state, 'y');
+    drawDomainExpansion(ctx, w, h, dcx, dcy, style, col, accent, radius, speed, t);
+    return;
+  }
+
+  if (lt === 'speedlines') {
+    const scx = evalNumProp(p, ['x'], w * 0.5, env, state, 'x');
+    const scy = evalNumProp(p, ['y'], h * 0.5, env, state, 'y');
+    const count = Math.min(140, Math.max(12, Math.round(evalNumProp(p, ['count'], 64, env, state))));
+    const innerR = evalNumProp(p, ['inner', 'r'], Math.min(w, h) * 0.24, env, state);
+    const col = evalColorProp(p, ['color'], 'rgba(255,255,255,0.45)', env, state);
+    const speed = evalNumProp(p, ['speed'], 18, env, state);
+    const style = String(getProp(p, ['style', 'type'], env, state) ?? 'radial');
+    drawSpeedlines(ctx, w, h, scx, scy, count, innerR, col, speed, style, t);
   }
 }
 
@@ -1432,6 +1628,50 @@ function applyPostEffects(
       ctx.strokeStyle = col;
       ctx.lineWidth = size;
       ctx.strokeRect(size / 2, size / 2, w - size, h - size);
+    } else if (et === 'impactflash' || et === 'flash') {
+      const atT = evalNumProp(p, ['at', 'time'], 0, env, state);
+      const dur = Math.max(0.04, evalNumProp(p, ['duration', 'dur'], 0.16, env, state));
+      const dt = state.sceneT - atT;
+      if (dt >= 0 && dt <= dur) {
+        const strength = (1 - dt / dur) * evalNumProp(p, ['strength', 'amount'], 0.92, env, state);
+        const col = evalColorProp(p, ['color'], '#ffffff', env, state);
+        ctx.fillStyle = withAlpha(col, strength);
+        ctx.fillRect(0, 0, w, h);
+      }
+    } else if (et === 'invert') {
+      const atT = p.at !== undefined ? evalNumProp(p, ['at'], 0, env, state) : -1;
+      const dur = Math.max(0.04, evalNumProp(p, ['duration', 'dur'], 0.09, env, state));
+      const active = atT < 0 || (state.sceneT >= atT && state.sceneT <= atT + dur);
+      if (active) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'difference';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+    } else if (et === 'bloom') {
+      const strength = clamp(evalNumProp(p, ['strength', 'amount'], 0.35, env, state), 0, 1);
+      const col = evalColorProp(p, ['color'], '#38bdf8', env, state);
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.65);
+      g.addColorStop(0, withAlpha(col, strength * 0.45));
+      g.addColorStop(1, withAlpha(col, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+    } else if (et === 'chromatic') {
+      const amt = evalNumProp(p, ['amount', 'strength'], 6, env, state);
+      if (amt > 0.5) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.strokeStyle = `rgba(255,0,80,${clamp(amt / 40, 0.08, 0.32)})`;
+        ctx.lineWidth = Math.max(4, amt * 1.1);
+        ctx.strokeRect(0, 0, w, h);
+        ctx.strokeStyle = `rgba(0,220,255,${clamp(amt / 40, 0.08, 0.32)})`;
+        ctx.strokeRect(amt * 0.5, 0, w - amt, h);
+        ctx.restore();
+      }
     }
   }
 }
@@ -1563,17 +1803,34 @@ function applyCameraTransform(
 ): void {
   const cam = statements.find((s) => s.kind === 'camera');
   if (!cam || cam.kind !== 'camera') return;
-  const zoom = Math.max(0.2, evalNumProp(cam.props, ['zoom', 'scale'], 1, env, state));
+  let zoom = Math.max(0.2, evalNumProp(cam.props, ['zoom', 'scale'], 1, env, state));
   const panX = evalNumProp(cam.props, ['panX', 'x'], 0, env, state, 'x');
   const panY = evalNumProp(cam.props, ['panY', 'y'], 0, env, state, 'y');
-  const rot = (evalNumProp(cam.props, ['rotate', 'angle'], 0, env, state) * Math.PI) / 180;
-  const shake = evalNumProp(cam.props, ['shake'], 0, env, state);
-  const sx = shake > 0 ? Math.sin(state.t * 47.3) * shake : 0;
-  const sy = shake > 0 ? Math.cos(state.t * 53.7) * shake : 0;
+  const dutch = evalNumProp(cam.props, ['dutch', 'rotate', 'angle'], 0, env, state);
+  let shake = evalNumProp(cam.props, ['shake'], 0, env, state);
+
+  // Impact-triggered camera shake & zoom punch (`punch: 0.16 shakeAt: 0.9s`)
+  if (cam.props.punch !== undefined || cam.props.shakeAt !== undefined) {
+    const hitT = evalNumProp(cam.props, ['shakeAt', 'at'], 0, env, state);
+    const hitDur = Math.max(0.08, evalNumProp(cam.props, ['duration', 'shakeDur'], 0.45, env, state));
+    const dt = state.sceneT - hitT;
+    if (dt >= 0 && dt <= hitDur) {
+      const decay = Math.pow(1 - dt / hitDur, 2);
+      if (cam.props.punch !== undefined) {
+        zoom += evalNumProp(cam.props, ['punch'], 0, env, state) * decay;
+      }
+      if (cam.props.shakeAt !== undefined) {
+        shake = Math.max(shake, 22 * decay);
+      }
+    }
+  }
+
+  const sx = shake > 0 ? Math.sin(state.sceneT * 68.3) * shake : 0;
+  const sy = shake > 0 ? Math.cos(state.sceneT * 77.7) * shake : 0;
 
   ctx.translate(state.w / 2, state.h / 2);
   ctx.scale(zoom, zoom);
-  if (rot !== 0) ctx.rotate(rot);
+  if (dutch !== 0) ctx.rotate((dutch * Math.PI) / 180);
   ctx.translate(-state.w / 2 + panX + sx, -state.h / 2 + panY + sy);
 }
 
@@ -1611,7 +1868,7 @@ function renderSceneToCanvas(
   }
 
   ctx.save();
-  applyCameraTransform(ctx, [...sharedStatements, ...scene.body], env, sceneState);
+  applyCameraTransform(ctx, [...scene.body, ...sharedStatements], env, sceneState);
   executeStatements(ctx, scene.body, env, defs, sceneEffects, sceneState);
   ctx.restore();
 

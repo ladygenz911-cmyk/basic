@@ -1,72 +1,59 @@
-# Prism — Visual Programming Language for Images & Videos
+# Prism v2 — High-Leverage Visual Language for Images, Videos & Anime VFX
 
-Prism (`.prism`) is a clean, declarative programming language built to make creating **images** and **videos** effortless for both humans and AI assistants (DeepSeek, ChatGPT, Claude, Gemini).
+Prism (`.prism`) is a compact, declarative programming language built so both humans and low-output-token AI assistants (DeepSeek, ChatGPT, Claude, Gemini) can create **advanced images, cinematic videos, and Gojo-vs-Sukuna-style anime fight animations** in just 15–30 lines of code.
 
-## Why Prism?
+## What Makes Prism v2 Powerful
 
-Writing raw Canvas, SVG, or FFmpeg scripts is verbose and error-prone. Prism replaces hundreds of lines of boilerplate with expressive visual declarations:
-
+- **1-line anime action & VFX primitives**: `fighter` (15 articulated cel-shaded poses with scarf, blade, aura & afterimages), `domain` (`void`, `shrine`, `eclipse`), `beam`, `energyOrb`, `lightning`, `slash`, `shockwave`, `explosion`, `debris`, `crack`, `speedlines`, `aura`, `lensFlare`, `callout`
+- **Sakuga impact engine**: scene-local `effect impactFlash`, `effect invert`, `effect bloom`, `effect chromatic`, plus camera `dutch` tilt, `punch` zoom, and impact-timed `shakeAt`
 - **One-line procedural environments**: `sky`, `stars`, `aurora`, `clouds`, `mountains`, `water`, `pineRow`, `cityline`, `particles`, `rays`, `lantern`
-- **Effortless animation**: `fade`, `moveY`, `scale`, `pulse`, `bob`, `spin`, `orbit`, `typewriter`, and `from -> to` tweens with 20+ easing curves
-- **Multi-scene video timelines**: `scene "Name" 0s..4s transition slideLeft 0.5s { ... }`
-- **First-class gradients, loops, variables & reusable components**: `let`, `def`, `repeat`, `for`, `if`, `linear()`, `radial()`, `conic()`
-- **Built-in animated charts**: `barChart`, `lineChart`, `ringChart`
-- **Safe, deterministic pure-AST runtime**: zero `eval()`, frame-exact preview and export
-- **Browser Studio IDE**: live preview and export to **PNG**, **JPG**, **WebM Video**, and **Storyboard PNG**
+- **Multi-scene video timelines**: `scene "Name" 0s..4s transition zoom 0.25s { ... }`
+- **Built-in animated charts, loops & components**: `barChart`, `lineChart`, `ringChart`, `let`, `def`, `repeat`, `for`, `if`
+- **Safe, deterministic pure-AST runtime**: zero `eval()`, frame-exact preview and export to **PNG**, **JPG**, **WebM Video**, and **Storyboard PNG**
 
 ## Using Prism with DeepSeek or Any AI
 
 1. Push this repository to GitHub.
 2. Share your GitHub link with DeepSeek (or any LLM) and ask it to read `docs/LLM_SPEC.md`:
-   > "Read `docs/LLM_SPEC.md` in `https://github.com/YOUR_USER/prism`. Write an 8-second Prism (`.prism`) video of a glowing alpine sunrise with gentle camera zoom and animated title text. Return only valid `.prism` code."
-3. Copy the `.prism` code and paste it into **Prism Studio** (you can also generate ready-to-paste prompts in the **GitHub Kit** tab inside the app).
-4. Preview instantly, edit live, and click **Export** to save your image or WebM video.
+   > "Read `docs/LLM_SPEC.md` in `https://github.com/YOUR_USER/prism`. Write a 10-second multi-scene Prism (`.prism`) anime fight video with dashing slashes, opposing energy beams, crackling lightning, domain expansion, and impact flash frames. Return only valid `.prism` code."
+3. Copy the `.prism` code and paste it into **Prism Studio** (or build prompts in the **GitHub Kit** tab).
+4. Preview live and click **Export** to save your image or WebM video.
 
-## Quick Example
+## Quick Example — Anime Beam Clash (18 Lines)
 
 ```prism
-video "Alpine Dawn" 1280x720 8s 30fps loop
-
-camera {
-  zoom: 1.0 -> 1.09 ease inOutSine
-}
-
-sky top: #091124 mid: #1f335c bottom: #f48c5f sun: (50%, 62%) glow: 0.9
-stars count: 95 height: 48% twinkle: 1.3 seed: 42
-aurora color: #4ade80 color2: #60a5fa y: 24% height: 150 speed: 0.7
-mountains layers: 3 base: 70% color: #16223b fog: #f48c5f snow: true seed: 7
-water y: 74% color: #0c172e shimmer: #ffd166 speed: 1.2
-pineRow y: 74% count: 32 height: 70 color: #090e1a seed: 11
-
-text "ALPINE DAWN" at (50%, 37%) size: 78 weight: 700 tracking: 10 color: #fffaf0 {
-  fade: in 0.4s..1.4s out 6.7s..7.7s
-  moveY: 22 -> 0 over 0.4s..1.6s ease outCubic
-}
-
-effect vignette strength: 0.42
+video "Hollow Clash" 1280x720 4s 30fps loop
+camera { zoom: 1.06 -> 1.18 ease inOutSine dutch: -2 shake: 5 shakeAt: 0.8s punch: 0.2 duration: 0.5s }
+domain void color: #070514 accent: #a855f7 speed: 1.6
+speedlines at center count: 80 inner: 190 color: #e2e8f0 @ 0.28 speed: 26
+fighter "Azure" at (17%, 63%) pose: beam facing: right color: #0f172a accent: #38bdf8 hair: #f8fafc scarf: true aura: 1.4 scale: 1.16
+fighter "Crimson" at (83%, 63%) pose: clash facing: left color: #1a090d accent: #ef4444 hair: #f87171 aura: 1.4 scale: 1.16
+beam from: (24%, 56%) to: (50%, 54%) width: 46 color: #38bdf8 core: #ffffff
+beam from: (76%, 56%) to: (50%, 54%) width: 46 color: #ef4444 core: #fef08a
+energyOrb at (50%, 54%) r: 68 color: #a855f7 core: #ffffff glow: 1.6 tendrils: 8
+crack at (50%, 54%) r: 340 branches: 12 color: #f8fafc @ 0.85 width: 2.8 seed: 11
+lightning from: (50%, 54%) to: (18%, 22%) color: #38bdf8 width: 4 jitter: 36 branches: 3 seed: 5
+lightning from: (50%, 54%) to: (82%, 18%) color: #ef4444 width: 4 jitter: 36 branches: 3 seed: 14
+shockwave at (50%, 54%) r: 520 width: 16 color: #a855f7 count: 3 progress: fract(t * 0.85)
+callout "CLASH!" at (50%, 22%) size: 80 color: #fde047 stroke: #050814 angle: -5 shake: 4
+effect chromatic amount: 12
+effect invert at: 0.75s duration: 0.08s
+effect impactFlash at: 0.85s duration: 0.14s color: #ffffff
 effect letterbox ratio: 2.35
 ```
 
-## Run Locally
+## Run, Test & Validate
 
 ```bash
 npm install
 npm run dev
-```
-
-## Test & Validate `.prism` Scripts
-
-```bash
-# Run language compiler unit tests
 npx tsx --test src/prism/prism.test.ts
-
-# Validate any .prism file from the command line
 npx tsx bin/prism-check.ts path/to/script.prism
 ```
 
 ## Repository Structure
 
-- `src/prism/` — Lexer, parser, safe AST evaluator, procedural renderer, syntax highlighter, and exporters
+- `src/prism/` — Lexer, parser, safe AST evaluator, anime VFX engine, procedural renderer, syntax highlighter, and exporters
 - `src/components/` — Prism Studio IDE, live canvas stage, timeline, Examples gallery, Language docs, and GitHub Kit
-- `docs/LLM_SPEC.md` — Compact language specification engineered for LLMs
+- `docs/LLM_SPEC.md` — Compact, low-token language specification engineered for LLMs
 - `bin/prism-check.ts` — Command-line validator for `.prism` files

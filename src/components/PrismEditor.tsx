@@ -4,6 +4,22 @@ import { highlightPrismCode, type Diagnostic } from '../prism';
 
 const SNIPPETS: Array<{ label: string; code: string }> = [
   {
+    label: 'Anime Fighter',
+    code: `\nfighter "Azure" at (26%, 62%) pose: dash facing: right color: #0f172a accent: #38bdf8 hair: #f8fafc scarf: true aura: 1.3 trail: 3 scale: 1.18`,
+  },
+  {
+    label: 'Beam Clash + Orb',
+    code: `\nbeam from: (24%, 56%) to: (50%, 54%) width: 46 color: #38bdf8 core: #ffffff\nbeam from: (76%, 56%) to: (50%, 54%) width: 46 color: #ef4444 core: #fef08a\nenergyOrb at (50%, 54%) r: 68 color: #a855f7 core: #ffffff glow: 1.6 tendrils: 8`,
+  },
+  {
+    label: 'Domain Expansion',
+    code: `\ndomain void color: #050814 accent: #38bdf8 speed: 1.2\nspeedlines at center count: 72 inner: 190 color: #ffffff @ 0.24 speed: 20`,
+  },
+  {
+    label: 'Impact Effects',
+    code: `\neffect chromatic amount: 10\neffect invert at: 0.75s duration: 0.08s\neffect impactFlash at: 0.85s duration: 0.14s color: #ffffff`,
+  },
+  {
     label: 'Sunset Sky + Sun',
     code: `\nsky top: #091124 mid: #1e3557 bottom: #f48c5f sun: (50%, 60%) sunSize: 64 glow: 0.9`,
   },
